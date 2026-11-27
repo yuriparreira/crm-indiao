@@ -1,4 +1,4 @@
-# CRM Indião Store (v3)
+# CRM Indião Store (v4)
 
 Front-end estático (GitHub Pages, `crm.indiaostore.com.br`) sobre o Supabase (projeto `CRM IS`, região sa-east-1).
 
@@ -8,3 +8,11 @@ Front-end estático (GitHub Pages, `crm.indiaostore.com.br`) sobre o Supabase (p
 - `index.html`, `style.css`, `app.js`: sem build. Biblioteca `@supabase/supabase-js` via CDN.
 - Só entra quem está na tabela `perfis` (gestor, vendas, sdr). A chave do Supabase no código é a **publicável**; os dados são protegidos por login, RLS e pelas funções, que conferem o papel.
 - Leads do site: Edge Function `lead-b2b` (`https://lnihrsdpogrtoqodbmtu.supabase.co/functions/v1/lead-b2b`).
+
+## v4.0 (27/11/2026)
+- **Hoje = fila do dia** com limite (12 vendas, 15 SDR), botão "Começar" (abre uma loja depois da outra) e "Meu mês" (metas em `METAS` no app.js até a tabela `crm_metas` da v4.1).
+- **Registro em 1 toque:** ao tocar WhatsApp, Instagram ou Ligar num cartão, o CRM pergunta "Como foi?" quando o vendedor volta. Usa as mesmas funções `crm_update_*`.
+- **Próxima ação obrigatória** para lead aberto e cliente ativo. **Reorganizar atrasados** espalha os atrasados fora da fila pelos próximos dias úteis.
+- **Menu por papel**, **busca única**, **Placar**, **Mais**, funil em lista no celular, negócio parado colorido.
+- **Teste local sem login:** `python -m http.server 8766` nesta pasta → `teste.html?papel=gestor|vendas|sdr&me=Ian`. O mock (`_teste/mock-supabase.js`, fora do git) tem dados fictícios na carga real de 27/11.
+- **v4.1 (aguarda aprovo):** `sql/crm_v4_1_timeline_metas_followup.sql`: linha do tempo, metas e follow-up automático.
