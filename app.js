@@ -287,6 +287,15 @@ function viewPainel() {
     kpi(nf(toquesHoje), 'Toques de prospecção hoje', 'meta da equipe ' + nf(meta * sdrs.length)) +
     '</div>';
 
+  // ---- v4.2 · alerta: dias sem lead do formulário do site (/b2b → Edge Function lead-b2b). Aprovado pelo Yuri em 27/11.
+  var SITE_DIAS = 5;
+  var ultSite = L.reduce(function (m, l) { return l.entrada && /^site\b|LP B2B/i.test(l.origem || '') && l.entrada > m ? l.entrada : m; }, 0);
+  var diasSite = ultSite ? Math.round((dU(hoje) - dU(msIso(ultSite))) / 864e5) : null;
+  if (diasSite === null || diasSite >= SITE_DIAS)
+    out += '<section class="pc full" style="border-left:4px solid var(--late)"><div class="lbl" style="color:var(--late)">⚠️ Formulário do site sem leads</div>' +
+      '<p style="margin:4px 0 0">' + (diasSite === null ? 'Nenhum lead do formulário /b2b registrado.' : 'Nenhum lead do formulário /b2b há <b>' + diasSite + ' dias</b> (último em ' + msIso(ultSite).split('-').reverse().join('/') + ').') +
+      ' Confira se o formulário está funcionando e se há campanha B2B no ar.</p></section>';
+
   // ---- precisa de atenção
   var att = [];
   L.forEach(function (l) { var a = leadAlert(l); if (a && a.c === 'red') att.push({ o: 0, k: 'Lead', id: 'data-lead="' + esc(l.id) + '"', n: l.loja || l.nome, q: l.resp || 'sem responsável', t: a.t }); });
