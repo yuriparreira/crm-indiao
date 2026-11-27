@@ -34,7 +34,12 @@ function traduzErro(m) {
 /* ===================== painel (crm.html do Apps Script) ===================== */
 var PENA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19.0 58.0"><path fill="currentColor" d="M16.5 0.4 L14.8 1.2 L12.4 3.0 L10.5 4.9 L8.7 7.2 L8.5 7.6 L9.3 9.0 L10.1 9.9 L9.9 10.1 L9.1 10.0 L7.5 9.3 L7.2 9.6 L5.8 12.4 L5.0 14.5 L6.2 16.2 L7.6 17.5 L7.3 17.6 L6.4 17.3 L4.4 16.1 L2.8 21.3 L4.0 23.0 L6.0 24.9 L6.0 25.1 L5.8 25.2 L4.2 24.8 L2.3 23.9 L1.9 25.6 L1.9 26.3 L1.7 26.7 L1.8 26.9 L1.3 29.6 L1.4 29.9 L2.7 31.8 L5.1 34.2 L4.7 34.3 L3.4 33.6 L1.1 31.7 L0.8 34.9 L5.0 39.0 L4.7 39.1 L0.7 37.2 L0.6 37.8 L4.8 40.7 L4.9 40.9 L4.8 41.0 L0.8 39.8 L0.5 39.9 L0.5 40.4 L5.0 42.9 L4.2 43.0 L3.7 42.8 L3.0 42.8 L0.5 42.3 L0.4 42.6 L0.7 43.0 L4.6 44.9 L5.1 45.3 L4.5 45.4 L0.5 44.8 L0.5 45.5 L4.7 47.4 L5.3 47.8 L4.6 47.9 L3.9 47.7 L3.5 47.8 L1.4 47.5 L0.5 47.5 L0.4 47.8 L0.5 48.1 L3.2 49.4 L4.8 49.9 L6.6 50.2 L6.8 51.7 L6.7 51.9 L7.5 57.5 L9.8 57.1 L9.2 53.4 L9.3 53.3 L9.1 52.7 L9.2 52.5 L9.0 51.8 L9.1 51.4 L8.9 50.3 L9.1 50.1 L10.7 49.9 L12.9 49.2 L14.9 48.2 L15.0 47.7 L12.9 47.7 L10.7 47.9 L10.6 47.7 L11.3 47.3 L15.3 45.8 L15.3 45.2 L14.1 45.2 L13.4 45.4 L13.0 45.3 L12.2 45.5 L11.8 45.4 L11.1 45.6 L10.9 45.4 L11.7 44.9 L15.7 43.2 L15.8 42.6 L14.8 42.6 L12.5 43.0 L12.3 42.9 L11.7 43.1 L11.1 43.0 L13.7 41.6 L16.0 40.6 L16.1 39.9 L14.2 40.3 L11.6 41.1 L11.3 41.0 L16.3 38.2 L16.4 37.5 L11.6 39.4 L11.4 39.2 L16.8 34.7 L17.0 32.7 L14.4 34.0 L11.6 34.8 L11.0 34.8 L10.8 34.6 L11.1 34.3 L14.9 32.4 L17.2 30.9 L17.3 30.6 L17.2 30.5 L17.4 29.7 L17.3 29.5 L17.5 28.7 L17.5 27.5 L17.9 24.4 L16.1 25.0 L13.9 25.5 L11.9 25.7 L11.7 25.5 L11.8 25.3 L15.6 23.2 L18.1 21.4 L18.4 16.6 L16.5 17.4 L14.8 17.9 L13.1 18.2 L12.9 18.0 L13.2 17.7 L14.6 17.1 L16.1 16.2 L17.3 15.3 L18.5 14.1 L18.4 10.6 L18.1 10.8 L18.0 10.7 L16.6 11.1 L14.8 11.1 L14.5 10.9 L14.8 10.5 L16.0 9.9 L17.1 9.1 L18.2 8.0 L18.4 7.6 L18.0 4.5 L18.1 4.4 L17.8 3.2 L17.9 3.1 L17.3 0.7 L14.5 6.2 L12.8 10.5 L11.5 14.6 L11.6 14.7 L11.4 15.4 L11.2 15.7 L11.3 15.8 L10.7 17.7 L10.8 17.8 L10.4 19.0 L10.5 19.1 L9.9 21.5 L10.0 21.6 L9.6 23.3 L9.0 27.8 L9.1 28.0 L8.9 28.7 L9.0 28.9 L8.8 29.8 L8.9 30.1 L8.7 31.1 L8.7 33.1 L8.5 34.4 L8.5 43.6 L8.8 46.9 L8.7 47.4 L8.9 48.4 L8.8 48.8 L9.0 50.1 L8.6 50.3 L6.8 50.3 L6.5 49.9 L6.6 49.2 L6.4 47.4 L6.4 38.9 L6.7 35.2 L6.6 34.8 L6.8 33.7 L6.7 33.4 L6.9 32.5 L6.8 32.2 L7.3 28.7 L7.3 27.7 L7.5 27.2 L7.4 27.0 L8.1 22.9 L8.3 22.4 L8.2 22.3 L9.3 17.6 L10.9 12.4 L12.8 7.5 L15.1 2.7Z"/></svg>';
 
-var S = { tab: 'hoje', vend: 'Todos', q: '', closed: false, sheet: null, pmode: 'hoje', pmore: 0 };
+var S = { tab: 'hoje', vend: 'Todos', q: '', closed: false, sheet: null, pmode: 'hoje', pmore: 0, foco: null, fst: '', reorgN: 6 };
+// v4 (27/11/2026, aprovo do Yuri): fila do dia com limite, metas de nov–dez/26 e próximo passo padrão por etapa.
+// As metas valem até o Sistema de Metas 2027 ser aprovado (depois vêm da tabela crm_metas, v4.1).
+var LIMITE = { vendas: 12, sdr: 15 };
+var METAS = { Pedro: { vendaMes: 8800, contatosDia: 12 }, Ian: { toquesDia: 15, qualifMes: 4 }, Lucas: { toquesDia: 15, qualifMes: 4 } };
+var ACAO_ETAPA = { 'Novo': 'Fazer 1º contato', 'Em contato': 'Retomar conversa', 'Qualificado': 'Enviar catálogo', 'Catálogo enviado': 'Cobrar retorno do catálogo', 'Negociação': 'Fechar pedido', 'Nutrição': 'Retomar contato' };
 var ST = {}, PST = {}, XST = {}, GANHO = 'Pedido fechado', PERDIDO = 'Perdido';
 var PSK = {};
 
@@ -357,6 +362,7 @@ function viewPainel() {
   var sem60 = P.filter(function (p) { var d = semCompra(p); return p.status !== 'Encerrado' && d != null && d > 60; }).length;
   var outros = rec - soma(P, function (p) { return Number(p.vendTotal); });
 
+  out += '<div class="pn" style="margin-bottom:16px">' + placarEquipe() + '</div>';
   out += '<div class="links" style="margin:-6px 0 14px"><button data-act="acessos">👥 Acessos ao CRM</button><button data-act="expL">⬇️ Leads (CSV)</button><button data-act="expX">⬇️ Prospecção (CSV)</button><button data-act="expPV">⬇️ Pós-venda (CSV)</button></div>';
   out += '<div class="pn">' +
     '<section class="pc full"><div class="lbl">Precisa de atenção agora <span class="n" style="color:var(--late)">' + att.length + '</span></div>' +
@@ -392,8 +398,16 @@ function match(o, fields) {
 }
 
 /* ---------- cartões ---------- */
-function leadCard(l, compact) {
-  var a = leadAlert(l);
+// negócio parado (Pipedrive "rotting"): dias desde o último contato ou a última mudança de etapa
+function parado(l) {
+  if (l.tipo !== 'Aberto' || l.status === 'Novo') return null;
+  var ult = [l.ultContato, l.mudStatus ? msIso(l.mudStatus) : ''].filter(Boolean).sort().pop();
+  if (!ult) return null;
+  var n = days(ult, D.today);
+  return n >= 14 ? { c: 'red', n: n } : n >= 7 ? { c: 'yellow', n: n } : null;
+}
+function leadCard(l, compact, stale) {
+  var a = leadAlert(l), pa = compact || stale ? parado(l) : null;
   var sub = [l.loja, [l.cidade, l.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
   var wa = waLead(l.whats, l.nome, l.resp);
   var line = a ? '<div class="cn ' + (a.c ? 't-' + a.c : 't-muted') + '">' + esc(a.t) + '</div>'
@@ -403,6 +417,7 @@ function leadCard(l, compact) {
     '<div class="cm"><div class="ct">' + (l.temp ? '<span class="temp ' + esc(l.temp) + '" title="' + esc(l.temp) + '"></span>' : '') +
     '<b>' + esc(l.nome || l.loja || l.id) + '</b>' + (compact ? '' : pill(l.status)) + '</div>' +
     (sub ? '<div class="cs">' + esc(sub) + (S.vend === 'Todos' && l.resp && !compact ? ' · ' + esc(l.resp) : '') + '</div>' : '') + line +
+    (pa ? '<div class="cn stale ' + pa.c + '">Parado há ' + pa.n + ' dias' + (compact && l.potencial ? ' · ' + money(l.potencial) : '') + '</div>' : '') +
     (compact ? '' : quick(wa, igFind(l.insta, l.loja || l.nome, l.cidade), mapUrl(l.loja || l.nome, l.cidade, l.uf), 'data-wa="' + esc(l.id) + '"')) + '</div>' +
     '</article>';
 }
@@ -515,42 +530,98 @@ function prospBuckets() {
   r.agir = r.qualif.length + r.ret.length + r.atras.length + r.hoje.length + r.reativar.length;
   return r;
 }
-function viewHoje() {
-  var b = todayBuckets();
-  var h = new Date().getHours();
-  var oi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-  var nome = S.vend === 'Todos' ? '' : ', ' + S.vend;
+/* ---------- v4 · fila do dia (aba Hoje) ---------- */
+// De quem é a fila: o próprio vendedor; o gestor vê a do vendedor escolhido no topo (em "Todos", a dele mesmo)
+function dono() { return D.admin ? (S.vend === 'Todos' ? D.me : S.vend) : D.me; }
+function ehSdr(n) { if (!D.admin && mesmoNome(n, D.me)) return D.papel === 'sdr'; return !!METAS[n] && METAS[n].toquesDia != null; }
+function limiteDe(n) { return ehSdr(n) ? ((METAS[n] || {}).toquesDia || (D.prosp && D.prosp.meta) || LIMITE.sdr) : ((METAS[n] || {}).contatosDia || LIMITE.vendas); }
+function deDono(resp, n) { return mesmoNome(resp, n) || (!D.admin && !String(resp || '').trim()); }
+function filaHoje() {
+  var n = dono(), hoje = D.today, it = [], feitos = 0, sdr = ehSdr(n);
+  var tierN = function (t) { return { A: 0, B: 1, C: 2 }[t] != null ? { A: 0, B: 1, C: 2 }[t] : 3; };
+  var pad = function (v, k) { return String(Math.max(0, Math.round(v))).padStart(k, '0'); };
+  D.leads.forEach(function (l) {
+    if (!deDono(l.resp, n)) return;
+    if (l.ultContato === hoje) feitos++;
+    if (l.tipo !== 'Aberto') return;
+    if (l.status === 'Novo') it.push({ k: 'lead', id: l.id, o: l, pri: 0, ord: pad(l.entrada || 0, 15) });
+    else if (!l.dataAcao || l.dataAcao <= hoje) it.push({ k: 'lead', id: l.id, o: l, pri: l.status === 'Negociação' ? 3 : 4, ord: pad(1e9 - (Number(l.potencial) || 0), 10) + (l.dataAcao || '0'), atr: !!(l.dataAcao && l.dataAcao < hoje) });
+  });
+  D.pv.forEach(function (p) {
+    if (!mesmoNome(p.vend, n)) return;
+    if (p.ultContato === hoje) feitos++;
+    if (p.status === 'Encerrado') return;
+    if (!p.proxFU) it.push({ k: 'pv', id: p.id, o: p, pri: 6, ord: '9' + pad(1e9 - (Number(p.total) || 0), 10) });
+    else if (p.proxFU <= hoje) it.push({ k: 'pv', id: p.id, o: p, pri: 5, ord: p.proxFU, atr: p.proxFU < hoje });
+  });
+  var novas = [];
+  if (D.prosp) D.prosp.rows.forEach(function (x) {
+    var meu = mesmoNome(x.resp, n);
+    if (meu && x.ultToque === hoje) feitos++;
+    var fech = [PSK.QUALIFICADO, PSK.CLIENTE, PSK.SEM_INTERESSE, PSK.FORA, PSK.JA_LEAD, PSK.JA_CLIENTE].indexOf(x.status) >= 0;
+    if (fech) return;
+    if (!meu) { if (sdr && !String(x.resp || '').trim() && (x.status === PSK.ABORDAR || !x.status)) novas.push({ k: 'x', id: x.id, o: x, pri: 8, ord: tierN(x.tier) + pad(99 - (Number(x.score) || 0), 2) + '1', nova: true }); return; }
+    if (x.proxPasso === 'Retorno solicitado' && x.prox) { if (x.prox <= hoje) it.push({ k: 'x', id: x.id, o: x, pri: 1, ord: x.prox, atr: x.prox < hoje }); return; }
+    if (x.status === PSK.RESPONDEU) { it.push({ k: 'x', id: x.id, o: x, pri: 2, ord: x.ultToque || '' }); return; }
+    if ((x.status === PSK.CADENCIA || x.status === PSK.SEM_RETORNO) && x.prox && x.prox <= hoje) { it.push({ k: 'x', id: x.id, o: x, pri: 6, ord: tierN(x.tier) + x.prox, atr: x.prox < hoje }); return; }
+    if ((x.status === PSK.ABORDAR || !x.status) && sdr) novas.push({ k: 'x', id: x.id, o: x, pri: 7, ord: tierN(x.tier) + pad(99 - (Number(x.score) || 0), 2) + '0', nova: true });
+  });
+  it.sort(function (a, b) { return a.pri - b.pri || String(a.ord).localeCompare(String(b.ord)); });
+  novas.sort(function (a, b) { return String(a.ord).localeCompare(String(b.ord)); });
+  var lim = limiteDe(n), vagas = Math.max(0, lim - feitos);
+  // leads novos e retornos combinados entram sempre; o resto até completar o limite do dia
+  var fixos = it.filter(function (x) { return x.pri <= 1; }), resto = it.filter(function (x) { return x.pri > 1; });
+  var cabe = Math.max(0, vagas - fixos.length);
+  var fila = fixos.concat(resto.slice(0, cabe));
+  if (fila.length < vagas) fila = fila.concat(novas.slice(0, vagas - fila.length));
+  var fora = resto.slice(cabe);
+  return { dono: n, fila: fila, feitos: feitos, lim: lim, fora: fora, atrasFora: fora.filter(function (x) { return x.atr && x.k !== 'x'; }), novas: novas.length, todos: it };
+}
+function vendidoMes(n) { return soma(D.pv.filter(function (p) { return mesmoNome(p.vend, n); }), function (p) { return noMes(p, 'vendMes'); }); }
+function qualifMes(n) {
   var mes = D.today.slice(0, 7);
-  var ganhos = leads().filter(function (l) { return l.tipo === 'Ganho' && l.mudStatus && msIso(l.mudStatus).slice(0, 7) === mes; });
-  var pot = b.abertos.reduce(function (s, l) { return s + (Number(l.potencial) || 0); }, 0);
+  return D.prosp ? D.prosp.rows.filter(function (x) { return mesmoNome(x.resp, n) && (x.status === PSK.QUALIFICADO || x.status === PSK.CLIENTE) && String(x.ultToque || '').slice(0, 7) === mes; }).length : 0;
+}
+function mesCurto() { return new Date(dU(D.today) + 12 * 36e5).toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' }); }
+function meuMes(f) {
+  var n = f.dono, m = METAS[n] || {};
+  var bar = function (v, meta) { return meta ? '<div class="prog"><i style="width:' + Math.min(100, Math.round(100 * v / meta)) + '%"></i></div>' : ''; };
+  var cel = function (v, rot, meta) { return '<div class="mm"><b>' + v + '</b><span>' + rot + '</span>' + meta + '</div>'; };
+  var c1, c2;
+  if (ehSdr(n)) {
+    var q = qualifMes(n);
+    c1 = cel(f.feitos + '<small>/' + f.lim + '</small>', 'Toques hoje', bar(f.feitos, f.lim));
+    c2 = cel(q + (m.qualifMes ? '<small>/' + m.qualifMes + '</small>' : ''), 'Qualificadas em ' + mesCurto(), bar(q, m.qualifMes));
+  } else {
+    var v = vendidoMes(n);
+    c1 = cel(money(v) || 'R$ 0', 'Vendido em ' + mesCurto() + (m.vendaMes ? ' · meta ' + money(m.vendaMes) : ' (Tiny)'), bar(v, m.vendaMes));
+    c2 = cel(f.feitos + '<small>/' + f.lim + '</small>', 'Contatos hoje', bar(f.feitos, f.lim));
+  }
+  return '<div class="hero mmes">' + penaSvg() + '<div class="mmrow">' + c1 + c2 + '</div></div>';
+}
+function cardItem(i) { return i.k === 'lead' ? leadCard(i.o) : i.k === 'pv' ? pvCard(i.o) : xCard(i.o); }
+function viewHoje() {
+  var f = filaHoje();
+  var h = new Date().getHours(), oi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   var dt = new Date(dU(D.today) + 12 * 36e5).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   dt = dt.charAt(0).toUpperCase() + dt.slice(1);
-  var pb = hasProsp() ? prospBuckets() : null;
-  var out = '<h1>' + oi + nome + '</h1><div class="date">' + dt + '</div>' + '<button class="pbk" data-act="playbook">📘 Playbook e roteiros de mensagem</button>' +
-    '<div class="hero">' + penaSvg() + '<div class="row"><div><b>' + (b.total + (pb ? pb.agir : 0)) + '</b><span>Para fazer hoje</span></div>' +
-    (pb ? '<div class="mini"><b>' + pb.feitos + '/' + D.prosp.meta + '</b><span>Toques de prospecção</span></div>' : '') + '</div>' +
-    (pb ? '<div class="prog"><i style="width:' + Math.min(100, Math.round(pb.feitos / (D.prosp.meta || 1) * 100)) + '%"></i></div>' : '') + '</div>' +
-    '<div class="kpis">' +
-    '<div class="kpi"><b>' + b.abertos.length + '</b><span>Leads em aberto</span></div>' +
-    '<div class="kpi"><b>' + (pot ? money(pot) : '—') + '</b><span>Potencial em aberto</span></div>' +
-    '<div class="kpi"><b>' + ganhos.length + '</b><span>Fechados no mês</span></div>' +
-    '<div class="kpi"><b>' + pvs().length + '</b><span>Clientes na carteira</span></div></div>';
-  var prospSec = '';
-  if (pb && (pb.agir || pb.novas.length)) {
-    prospSec = '<section class="sec"><h2>Prospecção <span class="n">' + pb.agir + '</span></h2>' +
-      '<p class="hint">' + [pb.ret.length ? pb.ret.length + ' retornos combinados' : '', pb.qualif.length ? pb.qualif.length + ' para qualificar' : '', (pb.atras.length + pb.hoje.length) ? (pb.atras.length + pb.hoje.length) + ' toques para hoje' : '', pb.reativar.length ? pb.reativar.length + ' para reativar' : '', pb.novas.length ? pb.novas.length + ' lojas novas na fila' : ''].filter(Boolean).join(' · ') + '</p>' +
-      '<div class="list two">' + pb.ret.concat(pb.qualif, pb.atras, pb.hoje).slice(0, 4).map(xCard).join('') + '</div>' +
-      '<div style="margin-top:8px"><button class="btn dark" style="width:100%" data-tab="prosp">Abrir minha prospecção</button></div></section>';
+  var out = '<h1>' + oi + ', ' + esc(first(f.dono)) + '</h1><div class="date">' + dt + (D.admin && !mesmoNome(f.dono, D.me) ? ' · fila de ' + esc(f.dono) : '') + '</div>' + meuMes(f);
+  var n = f.fila.length;
+  out += '<div class="qh"><h2>Fila de hoje <span class="n">' + n + '</span></h2>' + (n ? '<button class="go-btn" data-act="comecar">▶ Começar</button>' : '') + '</div>';
+  if (!n) {
+    out += '<div class="empty">' + penaSvg() + '<p><b>Fila de hoje concluída.</b><br>' + (f.feitos ? f.feitos + (f.feitos > 1 ? ' contatos registrados hoje.' : ' contato registrado hoje.') : 'Nada pendente para hoje.') + '</p></div>';
+  } else {
+    out += '<p class="hint">Em ordem: leads novos, retornos combinados, quem respondeu, negociação, atrasados de maior valor, pós-venda e lojas novas. Toque em WhatsApp: quando você voltar, o CRM pergunta como foi.</p>' +
+      '<div class="list two">' + f.fila.map(cardItem).join('') + '</div>';
   }
-  var body =
-    section('Responder agora', 'Leads novos. Quanto antes o primeiro contato, maior a chance de fechar.', b.novos, leadCard, true) +
-    section('Atrasados', '', b.atras, leadCard, true) +
-    section('Para hoje', '', b.hoje, leadCard, true) +
-    prospSec +
-    section('Pós-venda', 'Clientes com follow-up para fazer.', b.pv, pvCard, true) +
-    section('Sem próximo passo', 'Abra e marque quando falar de novo.', b.semPasso, leadCard, true);
-  if (!body) body = '<div class="empty">' + penaSvg() + '<p><b>Tudo em dia.</b><br>Nenhuma pendência para hoje.</p><button class="btn" data-tab="funil">Ver o funil</button></div>';
-  return out + body;
+  if (f.fora.length) {
+    out += '<div class="fora"><span>' + f.fora.length + ' para depois da fila' + (f.atrasFora.length ? ' · <b>' + f.atrasFora.length + ' atrasados</b>' : '') + '</span>' +
+      '<span class="fora-b">' + (f.atrasFora.length ? '<button class="chip on" data-act="reorg">Reorganizar atrasados</button>' : '') +
+      '<button class="chip" data-act="verFora">' + (S.verFora ? 'Esconder' : 'Ver') + '</button></span></div>';
+    if (S.verFora) out += '<div class="list two" style="margin-top:10px">' + f.fora.slice(0, 60).map(cardItem).join('') + '</div>';
+  }
+  out += '<div class="hoje-links"><button class="pbk" data-act="playbook">📘 Playbook e roteiros de mensagem</button></div>';
+  return out;
 }
 function viewFunil() {
   var cols = D.status.filter(function (s) { return s.t === 'Aberto'; }).map(function (s) { return s.s; });
@@ -558,7 +629,19 @@ function viewFunil() {
   if (S.closed) D.status.forEach(function (s) { if (s.t !== 'Aberto' && s.t !== 'Ganho') cols.push(s.s); });
   var L = leads().filter(function (l) { return match(l, ['nome', 'loja', 'cidade', 'email', 'id']); });
   var out = '<h1>Funil</h1><div class="bar"><input class="search" id="q" placeholder="Buscar nome, loja, cidade ou WhatsApp" value="' + esc(S.q) + '">' +
-    '<button class="chip' + (S.closed ? ' on' : '') + '" data-act="closed">Perdidos e descartados</button></div><div class="board">';
+    '<button class="chip' + (S.closed ? ' on' : '') + '" data-act="closed">Perdidos e descartados</button></div>';
+  var ordem = function (a, b) { return sev(leadAlert(a)) - sev(leadAlert(b)) || String(a.dataAcao || '9').localeCompare(String(b.dataAcao || '9')); };
+  // celular: uma etapa por vez, escolhida nas abas roláveis (o kanban de 7 colunas não cabe na tela)
+  if (window.innerWidth < 760) {
+    var conta = function (c) { return L.filter(function (l) { return l.status === c; }).length; };
+    if (cols.indexOf(S.fst) < 0) S.fst = cols.filter(function (c) { return conta(c); })[0] || cols[0];
+    var its = L.filter(function (l) { return l.status === S.fst; }).sort(ordem);
+    var tot = its.reduce(function (s, l) { return s + (Number(S.fst === GANHO ? l.pedido : l.potencial) || 0); }, 0);
+    out += '<div class="stg">' + cols.map(function (c) { return '<button class="' + (S.fst === c ? 'on' : '') + '" data-fst="' + esc(c) + '">' + esc(c) + ' <span>' + conta(c) + '</span></button>'; }).join('') + '</div>' +
+      (tot ? '<p class="hint">' + its.length + (its.length > 1 ? ' lojas' : ' loja') + ' · ' + money(tot) + (S.fst === GANHO ? ' em 1ºs pedidos' : ' de potencial') + '</p>' : '');
+    return out + (its.length ? '<div class="list">' + its.map(function (l) { return leadCard(l, false, true); }).join('') + '</div>' : '<div class="empty">' + penaSvg() + '<p>Nenhum lead nesta etapa.</p></div>');
+  }
+  out += '<div class="board">';
   cols.forEach(function (c) {
     var items = L.filter(function (l) { return l.status === c; }).sort(function (a, b) { return sev(leadAlert(a)) - sev(leadAlert(b)) || String(a.dataAcao || '9').localeCompare(String(b.dataAcao || '9')); });
     var sum = items.reduce(function (s, l) { return s + (Number(c === GANHO ? l.pedido : l.potencial) || 0); }, 0);
@@ -566,7 +649,7 @@ function viewFunil() {
       (sum ? '<span class="sum">' + money(sum) + '</span>' : '') + '</header><div class="list">' +
       (items.length ? items.map(function (l) { return leadCard(l, true); }).join('') : '<div class="none">Nenhum lead</div>') + '</div></section>';
   });
-  return out + '</div><p class="note">Deslize para o lado para ver as etapas. No computador, arraste o cartão para mudar de etapa.</p>';
+  return out + '</div><p class="note">Arraste o cartão para mudar de etapa. Amarelo: parado há 7 dias ou mais; vermelho: 14 dias ou mais.</p>';
 }
 function viewProsp() {
   if (!D.prosp) return '<div class="empty">' + penaSvg() + '<p>A aba Prospecção não foi encontrada na planilha.</p></div>';
@@ -665,7 +748,7 @@ function openSheet(html) {
   var sh = document.getElementById('sheet'), p = document.getElementById('panel');
   p.innerHTML = html; sh.classList.remove('hidden'); document.body.style.overflow = 'hidden';
 }
-function closeSheet() { document.getElementById('sheet').classList.add('hidden'); document.getElementById('panel').classList.remove('wide'); document.body.style.overflow = ''; F = null; S.sheet = null; }
+function closeSheet() { document.getElementById('sheet').classList.add('hidden'); document.getElementById('panel').classList.remove('wide', 'compact'); document.body.style.overflow = ''; F = null; S.sheet = null; }
 function paint(h) {
   var pb = document.querySelector('.pb'), top = pb ? pb.scrollTop : 0;
   if (document.querySelector('#panel .ph') && S.sheet && S.sheet.rendered === F.id) {
@@ -678,7 +761,7 @@ function paint(h) {
   } else { openSheet(h); S.sheet.rendered = F.id; }
 }
 function head(title, sub) {
-  return '<div class="ph"><div style="min-width:0"><h2>' + esc(title) + '</h2><div class="sub">' + esc(sub) + '</div></div><button class="x" data-act="close" aria-label="Fechar">×</button></div>';
+  return '<div class="ph"><div style="min-width:0"><h2>' + esc(title) + '</h2><div class="sub">' + esc(sub) + '</div></div><button class="x" data-act="close" aria-label="Fechar">×</button></div>' + focoBar();
 }
 function contactRow(phone, nome, email, msgUrl, ig, map) {
   var wa = msgUrl || waLead(phone, nome), d = digits(phone);
@@ -689,7 +772,7 @@ function contactRow(phone, nome, email, msgUrl, ig, map) {
     '<a class="act' + (map ? '' : ' off') + '" href="' + (map || '#') + '" target="_blank" rel="noopener">' + ICON.pin + 'Mapa</a>' +
     '<a class="act' + (email ? '' : ' off') + '" href="mailto:' + esc(email) + '">' + ICON.mail + 'E-mail</a></div>';
 }
-function dateChips(cur, presets, field) {
+function dateChips(cur, presets, field, obrig) {
   var h = presets.map(function (p) {
     var v = addDays(D.today, p[1]);
     return '<button class="chip' + (cur === v ? ' on' : '') + '" data-date="' + v + '" data-field="' + field + '">' + p[0] + '</button>';
@@ -699,7 +782,7 @@ function dateChips(cur, presets, field) {
   var aberto = custom || (F && F.dtOpen === field);
   return '<div class="chips">' + h +
     '<button class="chip' + (custom ? ' on' : '') + '" data-dtopen="' + field + '">📅 ' + (custom ? br(cur) : 'Outra data') + '</button>' +
-    (cur ? '<button class="chip" data-date="" data-field="' + field + '">Sem data</button>' : '') + '</div>' +
+    (cur && !obrig ? '<button class="chip" data-date="" data-field="' + field + '">Sem data</button>' : '') + '</div>' +
     (aberto ? '<div class="dtrow"><input type="date" class="fld" data-datein="' + field + '" min="' + D.today + '" value="' + esc(cur || '') + '" aria-label="Escolher data"><span>Toque no calendário ou digite a data</span></div>' : '');
 }
 function openLead(id, preset) {
@@ -722,8 +805,10 @@ function applyStatus(st) {
   F.status = st;
   var t = (ST[st] || {}).t;
   if (t && t !== 'Aberto') { F.acao = ''; F.dataAcao = ''; }
+  else if (t === 'Aberto' && ACAO_ETAPA[st] && (!F.acao || Object.keys(ACAO_ETAPA).some(function (k) { return ACAO_ETAPA[k] === F.acao; }))) F.acao = ACAO_ETAPA[st];
 }
 function renderLead() {
+  if (F && F.modo === 'rapido') return renderRapido();
   var l = getLead(F.id);
   var tipo = (ST[F.status] || {}).t || 'Aberto';
   var sub = [l.loja, [l.cidade, l.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
@@ -733,11 +818,17 @@ function renderLead() {
     (l.entrada ? '<span class="tag">Entrou ' + rel(msIso(l.entrada)) + '</span>' : '') +
     (l.ultContato ? '<span class="tag">Último contato ' + rel(l.ultContato) + '</span>' : '') +
     (a && a.c === 'red' ? '<span class="tag red">' + esc(a.t) + '</span>' : '') + '</div>';
-  var h = head(l.nome || l.loja, sub || l.id) + '<div class="pb">' + (F.visTopo ? visBlock() : '') + contactRow(l.whats, l.nome, l.email, waLead(l.whats, l.nome, l.resp), igFind(l.insta, l.loja || l.nome, l.cidade), mapUrl(l.loja || l.nome, l.cidade, l.uf)) + meta +
+  var proxBox = l.tipo === 'Aberto' ? '<div class="nextbox' + (a && a.c ? ' ' + a.c : '') + '"><small>Próxima ação</small><b>' + esc(l.status === 'Novo' ? 'Fazer o 1º contato' : (l.acao || 'Definir o próximo passo')) + (l.dataAcao ? ' · ' + rel(l.dataAcao) : '') + '</b></div>' : '';
+  var h = head(l.nome || l.loja, sub || l.id) + '<div class="pb">' + (F.visTopo ? visBlock() : '') + contactRow(l.whats, l.nome, l.email, waLead(l.whats, l.nome, l.resp), igFind(l.insta, l.loja || l.nome, l.cidade), mapUrl(l.loja || l.nome, l.cidade, l.uf)) + proxBox + meta +
     '<div class="lbl">O que aconteceu?</div><div class="chips">' +
     QUICK.filter(function (q) { return ST[q.st(l)]; }).map(function (q) { return '<button class="chip q' + (F.quick === q.k ? ' on' : '') + '" data-quick="' + q.k + '">' + q.t + '</button>'; }).join('') + '</div>' +
-    '<textarea class="fld" id="f-nota" style="margin-top:8px" placeholder="Anote o que conversaram (opcional)">' + esc(F.nota) + '</textarea>' +
-    '<div class="lbl">Etapa</div><div class="chips scroll">' +
+    '<textarea class="fld" id="f-nota" style="margin-top:8px" placeholder="Anote o que conversaram (opcional)">' + esc(F.nota) + '</textarea>';
+  if (tipo === 'Aberto') {
+    h += '<div class="lbl">Próximo passo <small>obrigatório</small></div><input class="fld" id="f-acao" list="acoes" placeholder="Ex.: Cobrar retorno do catálogo" value="' + esc(F.acao) + '">' +
+      '<datalist id="acoes"><option>Fazer 1º contato</option><option>Enviar catálogo</option><option>Cobrar retorno do catálogo</option><option>Enviar proposta</option><option>Fechar pedido</option><option>Ligar</option><option>Retomar contato</option></datalist>' +
+      '<div style="margin-top:8px">' + dateChips(F.dataAcao, [['Hoje', 0], ['Amanhã', 1], ['+3 dias', 3], ['+7 dias', 7], ['+15 dias', 15]], 'dataAcao', true) + '</div>';
+  }
+  h += '<div class="lbl">Etapa</div><div class="chips scroll">' +
     D.status.map(function (s) { return '<button class="chip' + (F.status === s.s ? ' on' : '') + '" data-st="' + esc(s.s) + '">' + esc(s.s) + '</button>'; }).join('') + '</div>';
   if (F.status === PERDIDO) {
     h += '<div class="lbl">Por que não vai comprar?</div><select class="fld" id="f-motivo"><option value="">Escolha o motivo</option>' +
@@ -748,10 +839,7 @@ function renderLead() {
       '<div class="note">O cliente vai para o pós-venda (aba Clientes) com o primeiro follow-up agendado.</div>';
   }
   if (tipo === 'Aberto') {
-    h += '<div class="lbl">Próximo passo</div><input class="fld" id="f-acao" list="acoes" placeholder="Ex.: Cobrar retorno do catálogo" value="' + esc(F.acao) + '">' +
-      '<datalist id="acoes"><option>Fazer 1º contato</option><option>Enviar catálogo</option><option>Cobrar retorno do catálogo</option><option>Enviar proposta</option><option>Fechar pedido</option><option>Ligar</option><option>Retomar contato</option></datalist>' +
-      '<div style="margin-top:8px">' + dateChips(F.dataAcao, [['Hoje', 0], ['Amanhã', 1], ['+3 dias', 3], ['+7 dias', 7], ['+15 dias', 15]], 'dataAcao') + '</div>' +
-      '<div class="lbl">Temperatura</div><div class="chips">' + D.temps.map(function (t) { return '<button class="chip' + (F.temp === t ? ' on' : '') + '" data-temp="' + esc(t) + '"><span class="temp ' + esc(t) + '" style="display:inline-block;margin-right:6px"></span>' + esc(t) + '</button>'; }).join('') + '</div>';
+    h += '<div class="lbl">Temperatura</div><div class="chips">' + D.temps.map(function (t) { return '<button class="chip' + (F.temp === t ? ' on' : '') + '" data-temp="' + esc(t) + '"><span class="temp ' + esc(t) + '" style="display:inline-block;margin-right:6px"></span>' + esc(t) + '</button>'; }).join('') + '</div>';
   }
   if (D.admin) {
     h += '<div class="lbl">Responsável</div><select class="fld" id="f-resp"><option value="">— sem responsável —</option>' +
@@ -831,14 +919,20 @@ function saveLead() {
   if (F.contato) ch.contato = true;
   if (D.admin && (F.resp || '') !== (l.resp || '')) ch.resp = F.resp || '';
   Object.keys(F.dados).forEach(function (k) { if (String(F.dados[k]) !== String(l[k] == null ? '' : l[k])) ch[k] = F.dados[k]; });
-  if (!Object.keys(ch).length) { closeSheet(); return; }
+  if (!Object.keys(ch).length) { fimSalvar(''); return; }
+  // v4: lead aberto sempre sai com próximo passo e data (venda por atividade)
+  var atividade = ['status', 'contato', 'nota', 'acao', 'dataAcao', 'temp'].some(function (k) { return k in ch; });
+  if (tipo === 'Aberto' && atividade) {
+    if (!String(F.acao || '').trim()) { F.acao = ACAO_ETAPA[F.status] || 'Retomar contato'; ch.acao = F.acao; }
+    if (!F.dataAcao) { toast('Escolha quando é o próximo passo (Hoje, Amanhã, +3 dias…).', true); var dc = document.querySelector('[data-field="dataAcao"]'); if (dc) dc.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (F.dataAcao < D.today) { toast('A data do próximo passo já passou. Escolha hoje ou uma data futura.', true); return; }
+  }
   var btn = document.getElementById('btnSave'); busy(btn, true);
   call('crmUpdateLead', F.id, ch).then(function (res) {
     var saiu = replaceLead(res.lead);
     if (res.pv) upsertPV(res.pv);
     syncProspFromLead(res.lead, !!ch.status);
-    closeSheet(); render();
-    toast(res.pv && ch.status ? '🎉 Pedido fechado! O cliente foi para o pós-venda.' : saiu ? 'Salvo ✓ O lead passou para ' + res.lead.resp + '.' : 'Salvo ✓');
+    fimSalvar(res.pv && ch.status ? '🎉 Pedido fechado! O cliente foi para o pós-venda.' : saiu ? 'Salvo ✓ O lead passou para ' + res.lead.resp + '.' : 'Salvo ✓' + (res.lead && res.lead.dataAcao ? ' Próximo: ' + (res.lead.acao || '') + ' ' + rel(res.lead.dataAcao) + '.' : ''));
   }).catch(function (e) { busy(btn, false, 'Salvar'); toast(e.message || 'Não consegui salvar', true); });
 }
 /* devolve true se o lead saiu da carteira de quem está usando (ex.: passou para o closer) */
@@ -872,6 +966,7 @@ function openX(id, viaContato) {
   focoVisita();
 }
 function renderX() {
+  if (F && F.modo === 'rapido') return renderRapido();
   var x = getX(F.id), sug = etapaSugerida(x), etapaRot = F.etapa || sug || x.proxPasso;
   var a = xAlert(x), closer = D.prosp.closer || 'closer';
   var resp = x.status === PSK.RESPONDEU || F.res === 'resp';
@@ -973,7 +1068,7 @@ function saveX(passar) {
     if (x.status !== PSK.RESPONDEU && !ch.status) ch.status = PSK.RESPONDEU;
     ch.passar = true;
   }
-  if (!Object.keys(ch).length) { closeSheet(); return; }
+  if (!Object.keys(ch).length) { fimSalvar(''); return; }
   var btn = document.getElementById('btnSave'); busy(btn, true);
   var id = F.id;
   var go = function (c) { return call('crmUpdateProsp', id, c); };
@@ -985,8 +1080,7 @@ function saveX(passar) {
   p.then(function (res) {
     upsertX(res.prosp);
     if (res.lead) replaceLead(res.lead);
-    closeSheet(); render();
-    toast(res.aviso ? '✓ ' + res.prosp.loja + ' ' + res.aviso + '.' : ch.status && ch.status === PSK.JA_CLIENTE ? '⭐ ' + res.prosp.loja + ' marcada como já cliente ✓' : ch.resp !== undefined && !ch.etapa && !ch.status ? (ch.resp ? 'Loja passada para ' + ch.resp + ' ✓' : 'Loja ficou sem responsável ✓') : ch.proxPasso === 'Retorno solicitado' ? 'Retorno agendado para ' + br(res.prosp.prox) + ' ✓' : ch.etapa ? 'Toque registrado ✓ Próximo: ' + (res.prosp.proxPasso || '—') + ' ' + rel(res.prosp.prox) : 'Salvo ✓');
+    fimSalvar(res.aviso ? '✓ ' + res.prosp.loja + ' ' + res.aviso + '.' : ch.status && ch.status === PSK.JA_CLIENTE ? '⭐ ' + res.prosp.loja + ' marcada como já cliente ✓' : ch.resp !== undefined && !ch.etapa && !ch.status ? (ch.resp ? 'Loja passada para ' + ch.resp + ' ✓' : 'Loja ficou sem responsável ✓') : ch.proxPasso === 'Retorno solicitado' ? 'Retorno agendado para ' + br(res.prosp.prox) + ' ✓' : ch.etapa ? 'Toque registrado ✓ Próximo: ' + (res.prosp.proxPasso || '—') + ' ' + rel(res.prosp.prox) : 'Salvo ✓');
   }).catch(function (e) { busy(btn, false, 'Salvar'); toast(e.message || 'Não consegui salvar', true); });
 }
 
@@ -1005,6 +1099,7 @@ function openPV(id) {
   focoVisita();
 }
 function renderPV() {
+  if (F && F.modo === 'rapido') return renderRapido();
   var p = getPV(F.id);
   var ds = semCompra(p), ticket = p.nPed ? p.total / p.nPed : '';
   var h = head(p.cliente, [p.contato, p.cidade].filter(Boolean).join(' · ')) +
@@ -1016,7 +1111,7 @@ function renderPV() {
     '<div class="lbl">Registrar follow-up</div><div class="chips">' +
     PQUICK.map(function (q) { return '<button class="chip q' + (F.quick === q.k ? ' on' : '') + '" data-pquick="' + q.k + '">' + q.t + '</button>'; }).join('') + '</div>' +
     '<textarea class="fld" id="f-nota" style="margin-top:8px" placeholder="Como foi? (vira o resultado do último contato)">' + esc(F.nota) + '</textarea>' +
-    '<div class="lbl">Próximo follow-up</div>' + dateChips(F.proxFU, [['+7 dias', 7], ['+15 dias', 15], ['+30 dias', 30], ['+60 dias', 60]], 'proxFU') +
+    '<div class="lbl">Próximo follow-up</div>' + dateChips(F.proxFU, [['Amanhã', 1], ['+7 dias', 7], ['+15 dias', 15], ['+30 dias', 30], ['+60 dias', 60]], 'proxFU', F.status !== 'Encerrado' && F.status !== 'Inativo') +
     '<select class="fld" id="f-tipo" style="margin-top:8px">' + D.fuTipos.map(function (t) { return '<option' + (F.tipoFU === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
     '<div class="lbl">Situação</div><div class="chips">' + D.pvStatus.map(function (s) { return '<button class="chip' + (F.status === s.s ? ' on' : '') + '" data-pst="' + esc(s.s) + '">' + esc(s.s) + '</button>'; }).join('') + '</div>' +
     '<div class="lbl">Satisfação</div><div class="chips stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="' + (String(F.satisf) === String(n) ? 'on' : '') + '" data-sat="' + n + '">' + n + '★</button>'; }).join('') + '</div>' +
@@ -1025,7 +1120,7 @@ function renderPV() {
     (F.visTopo ? '' : visBlock()) + '</div><div class="pf"><button class="btn primary" data-act="savePV" id="btnSave">Salvar</button></div>';
   paint(h);
 }
-function readPV() { F.nota = document.getElementById('f-nota').value; F.tipoFU = document.getElementById('f-tipo').value; }
+function readPV() { var n = document.getElementById('f-nota'), t = document.getElementById('f-tipo'); if (n) F.nota = n.value; if (t) F.tipoFU = t.value; }
 function savePV() {
   if (avisaVisita()) return;
   var p = getPV(F.id), ch = {};
@@ -1036,9 +1131,11 @@ function savePV() {
   if (String(F.satisf || '') !== String(p.satisf || '')) ch.satisf = F.satisf || '';
   if (F.nota.trim()) ch.nota = F.nota.trim();
   if (F.contato) ch.contato = true;
-  if (!Object.keys(ch).length) { closeSheet(); return; }
+  if (!Object.keys(ch).length) { fimSalvar(''); return; }
+  // v4: cliente ativo sempre tem o próximo follow-up com data
+  if (F.status !== 'Encerrado' && F.status !== 'Inativo' && !F.proxFU) { toast('Escolha a data do próximo follow-up.', true); return; }
   var btn = document.getElementById('btnSave'); busy(btn, true);
-  call('crmUpdatePV', F.id, ch).then(function (np) { upsertPV(np); closeSheet(); render(); toast('Salvo ✓'); })
+  call('crmUpdatePV', F.id, ch).then(function (np) { upsertPV(np); fimSalvar('Salvo ✓' + (np.proxFU ? ' Próximo follow-up ' + rel(np.proxFU) + '.' : '')); })
     .catch(function (e) { busy(btn, false, 'Salvar'); toast(e.message || 'Não consegui salvar', true); });
 }
 
@@ -1048,27 +1145,30 @@ function openNew() {
   var opt = function (arr, sel) { return arr.map(function (x) { return '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
   var h = head('Novo lead', 'Lojista que chegou por fora do site') +
     '<form class="pb" id="fNew" autocomplete="off">' +
-    '<div class="f"><label>Nome do contato *</label><input class="fld" name="nome" required></div>' +
-    '<div class="f"><label>Loja / empresa</label><input class="fld" name="loja"></div>' +
+    '<div class="f"><label>Nome da loja *</label><input class="fld" name="loja" required></div>' +
     '<div class="f"><label>WhatsApp *</label><input class="fld" name="whatsapp" inputmode="tel" placeholder="(11) 99999-9999"></div>' +
+    '<div class="grid2"><div class="f"><label>Cidade *</label><input class="fld" name="cidade"></div>' +
+    '<div class="f"><label>UF</label><select class="fld" name="uf"><option></option>' + opt(D.ufs) + '</select></div></div>' +
+    '<div class="note">Entra na sua fila de hoje com "Fazer 1º contato". O resto é opcional.</div>' +
+    '<details style="margin-top:10px"><summary>Mais dados (opcional)</summary>' +
+    '<div class="f"><label>Nome do contato</label><input class="fld" name="nome"></div>' +
     '<div class="f"><label>E-mail</label><input class="fld" name="email" inputmode="email"></div>' +
-    '<div class="grid2"><div class="f"><label>Cidade</label><input class="fld" name="cidade"></div>' +
-    '<div class="f"><label>UF</label><select class="fld" name="uf"><option></option>' + opt(D.ufs) + '</select></div>' +
-    '<div class="f"><label>Origem</label><select class="fld" name="origem">' + opt(D.origens.filter(function (o) { return o.indexOf('RD Station') < 0; }), 'WhatsApp') + '</select></div>' +
+    '<div class="grid2"><div class="f"><label>Origem</label><select class="fld" name="origem">' + opt(D.origens.filter(function (o) { return o.indexOf('RD Station') < 0; }), 'WhatsApp') + '</select></div>' +
     '<div class="f"><label>Temperatura</label><select class="fld" name="temperatura"><option></option>' + opt(D.temps) + '</select></div></div>' +
     (D.admin ? '<div class="f"><label>Responsável</label><select class="fld" name="responsavel">' + opt(D.sellers, D.sellers[0]) + '</select></div>' : '') +
     '<div class="f"><label>CNPJ / CPF</label><input class="fld" name="cnpj" inputmode="numeric"></div>' +
     '<div class="f"><label>Próximo passo</label><input class="fld" name="proxima_acao" value="Fazer 1º contato"></div>' +
     '<div class="f"><label>Quando</label><input class="fld" type="date" name="data_proxima_acao" value="' + D.today + '"></div>' +
-    '<div class="f"><label>Observações</label><textarea class="fld" name="obs"></textarea></div>' +
+    '<div class="f"><label>Observações</label><textarea class="fld" name="obs"></textarea></div></details>' +
     '<div id="dupBox"></div></form>' +
     '<div class="pf"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="saveNew" id="btnSave">Salvar lead</button></div>';
   openSheet(h);
 }
 function saveNew(force) {
   var f = {}; new FormData(document.getElementById('fNew')).forEach(function (v, k) { f[k] = String(v).trim(); });
-  if (!f.nome && !f.loja) { toast('Informe o nome do contato ou da loja.', true); return; }
-  if (!f.whatsapp && !f.email) { toast('Informe o WhatsApp ou o e-mail.', true); return; }
+  if (!f.loja) { toast('Informe o nome da loja.', true); return; }
+  if (digits(f.whatsapp).length < 10) { toast('Informe o WhatsApp com DDD.', true); return; }
+  if (!f.cidade) { toast('Informe a cidade da loja.', true); return; }
   if (force) f.forcar = true;
   var btn = document.getElementById('btnSave'); busy(btn, true);
   call('crmAddLead', f).then(function (res) {
@@ -1088,23 +1188,28 @@ function saveNew(force) {
 
 /* ---------- moldura ---------- */
 function nav() {
-  var b = todayBuckets(), pb = hasProsp() ? prospBuckets() : null;
-  var pvN = pvs().filter(function (p) { return sev(pvAlert(p)) < 2; }).length;
-  var tabs = [['hoje', 'Hoje', ICON.sun, b.total], ['funil', 'Funil', ICON.cols, 0]];
-  if (pb) tabs.push(['prosp', 'Prospectar', ICON.target, pb.agir]);
-  tabs.push(['clientes', 'Clientes', ICON.users, pvN]);
-  if (D.papel === 'gestor' || D.papel === 'vendas') tabs.push(['visitas', 'Visitas', ICON.pin, 0]);
-  if (D.admin) tabs.push(['painel', 'Painel', ICON.chart, 0]);
-  if (S.tab === 'visitas' && !(D.papel === 'gestor' || D.papel === 'vendas')) S.tab = 'hoje';
-  if (S.tab === 'prosp' && !pb) S.tab = 'hoje';
-  if (S.tab === 'painel' && !D.admin) S.tab = 'hoje';
-  document.getElementById('tabsD').innerHTML = tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('');
-  var bt = function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
+  // v4: menu de baixo com no máximo 4 itens e o "+", por papel; no computador, todas as abas do papel no topo
+  var f = filaHoje(), pb = hasProsp(), sdr = D.papel === 'sdr';
+  var hoje = ['hoje', 'Hoje', ICON.sun, f.fila.length];
+  var baixo = sdr ? [hoje, ['prosp', 'Lojas', ICON.target, 0], ['placar', 'Placar', ICON.chart, 0]]
+    : [hoje, ['funil', 'Funil', ICON.cols, 0], ['clientes', 'Clientes', ICON.users, 0], ['mais', 'Mais', ICON.menu, 0]];
+  var topo = [hoje];
+  if (!sdr) topo.push(['funil', 'Funil', ICON.cols, 0]);
+  if (pb) topo.push(['prosp', sdr ? 'Lojas' : 'Prospecção', ICON.target, 0]);
+  if (!sdr) topo.push(['clientes', 'Clientes', ICON.users, 0]);
+  if (podeRoteiro()) topo.push(['visitas', 'Visitas', ICON.pin, 0]);
+  topo.push(['placar', 'Placar', ICON.chart, 0]);
+  if (D.admin) topo.push(['painel', 'Painel', ICON.chart, 0]);
+  var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
+  if (ok.indexOf(S.tab) < 0) S.tab = 'hoje';
+  var naMais = ['visitas', 'painel', 'placar', 'prosp'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
+  document.getElementById('tabsD').innerHTML = topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('');
+  var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
   var bn = document.getElementById('bnav');
-  bn.style.gridTemplateColumns = tabs.length >= 6 ? '1fr 1fr 50px 1fr 1fr 1fr 1fr' : tabs.length >= 5 ? '1fr 1fr 56px 1fr 1fr 1fr' : tabs.length === 4 ? '1fr 1fr 64px 1fr 1fr' : '1fr 1fr 72px 1fr';
-  bn.classList.toggle('six', tabs.length >= 5);
-  var nd = document.getElementById('newd'); if (nd) nd.textContent = S.tab === 'prosp' ? '+ Nova loja' : '+ Novo lead';
-  bn.innerHTML = bt(tabs[0]) + bt(tabs[1]) + '<button class="plus" data-act="new" aria-label="Novo lead"><span>+</span></button>' + tabs.slice(2).map(bt).join('');
+  bn.style.gridTemplateColumns = baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';
+  bn.classList.remove('six');
+  var nd = document.getElementById('newd'); if (nd) nd.textContent = S.tab === 'prosp' || sdr ? '+ Nova loja' : '+ Novo lead';
+  bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>' + baixo.slice(2).map(bt).join('');
   document.getElementById('whoBox').innerHTML = D.admin
     ? '<select id="vend" aria-label="Vendedor"><option>Todos</option>' + D.sellers.map(function (s) { return '<option' + (S.vend === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>'
     : '<span class="chipme">' + esc(D.me) + '</span>';
@@ -1114,10 +1219,12 @@ function render() {
   nav();
   var v = document.getElementById('view');
   var focus = document.activeElement && document.activeElement.id === 'q';
-  v.className = S.tab === 'funil' ? 'wide' : '';
-  v.innerHTML = S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() : viewHoje();
+  v.className = S.tab === 'funil' && window.innerWidth >= 760 ? 'wide' : '';
+  v.innerHTML = S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() :
+    S.tab === 'placar' ? viewPlacar() : S.tab === 'mais' ? viewMais() : viewHoje();
   if (S.tab === 'visitas') loadVisitas();
-  try { history.replaceState(null, '', '#' + S.tab); } catch (e) { /* sem histórico */ }
+  if (S.tab === 'painel' || S.tab === 'placar') carregarInteg();
+  try { history.replaceState(null, '', location.search + '#' + S.tab); } catch (e) { /* sem histórico */ }
   if (focus) { var q = document.getElementById('q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
 function refresh(silent) {
@@ -1140,9 +1247,9 @@ document.addEventListener('click', function (e) {
   var t = e.target.closest('[data-tab],[data-act],[data-lead],[data-pv],[data-x],[data-wa],[data-wapv],[data-wax],[data-quick],[data-st],[data-temp],[data-date],[data-pquick],[data-pst],[data-sat],[data-lead-open],[data-pmode],[data-etapa],[data-res],[data-xc],[data-dtopen]');
   if (!t) return;
   var d = t.dataset;
-  if (d.wa) { setTimeout(function () { openLead(d.wa); toast('Depois da conversa, registre aqui o que aconteceu.'); }, 400); return; }
-  if (d.wapv) { setTimeout(function () { openPV(d.wapv); }, 400); return; }
-  if (d.wax) { setTimeout(function () { openX(d.wax, true); toast('Toque feito? É só tocar em Salvar.'); }, 400); return; }
+  if (d.wa) { marcarPend('lead', d.wa); return; }
+  if (d.wapv) { marcarPend('pv', d.wapv); return; }
+  if (d.wax) { var xw = getX(d.wax); if (xw && xw.status === PSK.RESPONDEU) setTimeout(function () { openX(d.wax, true); }, 400); else marcarPend('x', d.wax); return; }
   if (d.xc) { if (S.sheet && S.sheet.type === 'x' && !F.etapa) { var xx = getX(F.id); var sg = etapaSugerida(xx); if (sg && xx.status !== PSK.RESPONDEU) { readX(); F.etapa = sg; setTimeout(renderX, 300); } } return; }
   if (d.tab) { S.tab = d.tab; S.q = ''; S.pmore = 0; closeSheet(); render(); window.scrollTo(0, 0); return; }
   if (d.pmode) { S.pmode = d.pmode; S.pmore = 0; render(); return; }
@@ -1186,7 +1293,7 @@ document.addEventListener('click', function (e) {
   if (d.sat) { readPV(); F.satisf = String(F.satisf) === d.sat ? '' : d.sat; renderPV(); return; }
   switch (d.act) {
     case 'close': closeSheet(); break;
-    case 'new': if (S.tab === 'prosp') openNewX(); else openNew(); break;
+    case 'new': if (S.tab === 'prosp' || D.papel === 'sdr') openNewX(); else openNew(); break;
     case 'saveLead': saveLead(); break;
     case 'savePV': savePV(); break;
     case 'saveX': saveX(false); break;
@@ -1212,7 +1319,7 @@ document.addEventListener('change', function (e) {
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
 document.addEventListener('toggle', function (e) { if (e.target.id === 'd-hist' && e.target.open) loadHist(); }, true);
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) closeSheet(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sheet) { S.foco = null; closeSheet(); } });
 document.getElementById('refresh').addEventListener('click', function () { refresh(false); });
 
 // arrastar entre etapas (computador)
@@ -1318,8 +1425,7 @@ function iniciar() {
     document.getElementById('top').classList.remove('anon');
     document.getElementById('bnav').classList.remove('hidden');
     var h = location.hash.slice(1);
-    if (['hoje', 'funil', 'prosp', 'clientes', 'painel', 'visitas'].indexOf(h) >= 0) S.tab = h;
-    else if (hasProsp() && D.prosp.sdrs.indexOf(D.me) >= 0 && !leads().filter(function (l) { return l.tipo === 'Aberto'; }).length) S.tab = 'prosp';
+    if (['hoje', 'funil', 'prosp', 'clientes', 'painel', 'visitas', 'placar', 'mais'].indexOf(h) >= 0) S.tab = h;
     render();
   }).catch(function (e) {
     var m = (e && e.message) || '';
@@ -2003,6 +2109,316 @@ async function exportar(qual) {
     if (qual === 'expPV') baixarCSV('pos-venda.csv', q(await sb.from('pos_venda').select('*')));
   } catch (e) { toast(e.message, true); }
 }
+
+
+/* =====================================================================
+ * v4 (27/11/2026) · fila "Começar", registro em 1 toque, reorganizar atrasados,
+ * busca única, Placar e Mais. Usa só as funções do banco que já existiam.
+ * ===================================================================== */
+ICON.menu = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+ICON.search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+
+/* ---------- modo fila ("Começar"): abre uma loja depois da outra ---------- */
+function getItem(k, id) { return k === 'lead' ? getLead(id) : k === 'x' ? getX(id) : getPV(id); }
+function comecar() {
+  var f = filaHoje(); if (!f.fila.length) return;
+  S.foco = { lista: f.fila.map(function (i) { return [i.k, i.id]; }), i: 0 };
+  abrirFoco();
+}
+function abrirFoco() {
+  var fo = S.foco; if (!fo) return;
+  while (fo.i < fo.lista.length) {
+    var k = fo.lista[fo.i][0], id = fo.lista[fo.i][1];
+    if (getItem(k, id)) { closeSheet(); if (k === 'lead') openLead(id); else if (k === 'x') openX(id); else openPV(id); return; }
+    fo.i++;
+  }
+  S.foco = null; closeSheet(); render(); toast('🎉 Fila de hoje concluída!');
+}
+function focoBar() {
+  if (!S.foco || !S.sheet || ['lead', 'x', 'pv'].indexOf(S.sheet.type) < 0) return '';
+  return '<div class="focobar"><span>Fila de hoje · <b>' + (S.foco.i + 1) + ' de ' + S.foco.lista.length + '</b></span><button data-act="pular">Pular ›</button><button data-act="sairFoco">Sair da fila</button></div>';
+}
+// depois de salvar: na fila, abre a próxima loja; fora dela, fecha e redesenha
+function fimSalvar(msg) {
+  if (S.foco) {
+    S.foco.i++; render();
+    if (S.foco.i >= S.foco.lista.length) { S.foco = null; closeSheet(); render(); toast((msg ? msg + ' ' : '') + '🎉 Fila de hoje concluída!'); return; }
+    abrirFoco(); if (msg) toast(msg); return;
+  }
+  closeSheet(); render(); if (msg) toast(msg);
+}
+
+/* ---------- registro em 1 toque depois do WhatsApp, Instagram ou ligação ---------- */
+var PEND = null;
+function marcarPend(k, id) {
+  PEND = { k: k, id: id, hid: false };
+  clearTimeout(marcarPend.t);
+  // no celular a página fica escondida enquanto o WhatsApp está aberto; se não esconder (ex.: ligação no computador), pergunta em 3 s
+  marcarPend.t = setTimeout(function () { if (PEND && !PEND.hid && document.visibilityState === 'visible') abrirRapido(); }, 3000);
+}
+document.addEventListener('visibilitychange', function () {
+  if (!PEND) return;
+  if (document.visibilityState === 'hidden') PEND.hid = true;
+  else if (PEND.hid) setTimeout(abrirRapido, 300);
+});
+var RQ = {
+  lead: [['falei', '💬 Respondeu', 'a conversa andou'], ['semresp', '📵 Sem resposta', 'tenta de novo em 2 dias úteis'], ['ret', '📅 Pediu retorno', 'escolha o dia'], ['fechou', '🎉 Fechou pedido', 'vai para Clientes']],
+  x: [['sem', '📵 Sem resposta', 'segue a cadência'], ['resp', '💬 Respondeu', 'qualifique em seguida'], ['ret', '📅 Pediu retorno', 'escolha o dia'], ['semint', '✖ Sem interesse', 'sai da fila']],
+  pv: [['falei', '💬 Falei com o cliente', 'próximo em 30 dias'], ['semresp', '📵 Sem resposta', 'tenta em 2 dias'], ['repor', '📦 Vai repor', 'retorno em 7 dias'], ['problema', '⚠️ Tem um problema', 'retorno em 2 dias']]
+};
+function abrirRapido() {
+  var p = PEND; PEND = null; clearTimeout(marcarPend.t);
+  if (!p || S.sheet) return;
+  if (p.k === 'lead') {
+    var l = getLead(p.id); if (!l) return;
+    S.sheet = { type: 'lead', id: p.id };
+    F = { id: p.id, status: l.status, acao: l.acao, dataAcao: l.dataAcao, temp: l.temp, motivo: l.motivo, pedido: '', nota: '', contato: false, quick: null, resp: l.resp, dados: {}, hist: null, conta: l.conta, vis: null, modo: 'rapido', rq: '' };
+  } else if (p.k === 'x') {
+    var x = getX(p.id); if (!x) return;
+    S.sheet = { type: 'x', id: p.id };
+    F = { id: p.id, etapa: '', res: '', nota: '', q: {}, ret: x.proxPasso === 'Retorno solicitado' ? x.prox : '', xresp: x.resp || '', conta: x.conta, vis: null, modo: 'rapido', rq: '' };
+  } else {
+    var v = getPV(p.id); if (!v) return;
+    S.sheet = { type: 'pv', id: p.id };
+    F = { id: p.id, status: v.status, proxFU: v.proxFU, tipoFU: v.tipoFU, satisf: v.satisf, nota: '', contato: false, quick: null, conta: v.conta, vis: null, modo: 'rapido', rq: '' };
+  }
+  renderRapido();
+}
+function applyPQuick(k) {
+  var q = PQUICK.filter(function (x) { return x.k === k; })[0], p = getPV(F.id);
+  if (F.quick === q.k) { F.quick = null; F.contato = false; F.proxFU = p.proxFU; F.tipoFU = p.tipoFU; F.status = p.status; return; }
+  F.quick = q.k; F.contato = q.contato; F.proxFU = addDays(D.today, q.d);
+  if (q.tipo) F.tipoFU = q.tipo; else if (q.contato && (!F.tipoFU || F.tipoFU === D.fuTipos[0])) F.tipoFU = D.fuTipos[1] || F.tipoFU;
+  if (q.contato && F.status === 'Onboarding') F.status = 'Ativo';
+  if (q.k === 'problema') F.status = 'Em risco';
+  if (q.nota && !F.nota) F.nota = q.nota;
+}
+function applyRq(k) {
+  F.rq = k;
+  if (S.sheet.type === 'lead') {
+    var l = getLead(F.id), aberto = l.status === 'Novo' ? 'Em contato' : l.status;
+    F.quick = k; F.contato = true; F.dtOpen = null;
+    if (k === 'fechou') { F.status = GANHO; F.acao = ''; F.dataAcao = ''; return; }
+    F.status = aberto;
+    if (k === 'falei') { F.acao = l.status === 'Novo' ? 'Retomar conversa' : (l.acao || ACAO_ETAPA[aberto] || 'Retomar conversa'); F.dataAcao = addUteis(D.today, 2); }
+    if (k === 'semresp') { F.acao = 'Tentar contato de novo'; F.dataAcao = addUteis(D.today, 2); if (!F.nota) F.nota = 'Sem resposta.'; }
+    if (k === 'ret') { F.acao = 'Retorno combinado'; F.dataAcao = ''; F.dtOpen = 'dataAcao'; }
+  } else if (S.sheet.type === 'x') {
+    var x = getX(F.id);
+    F.etapa = etapaSugerida(x) || ''; F.res = k === 'resp' ? 'resp' : k === 'semint' ? 'semint' : '';
+    if (k === 'ret') { F.ret = ''; F.dtOpen = 'ret'; } else { F.ret = x.proxPasso === 'Retorno solicitado' ? x.prox : ''; F.dtOpen = null; }
+  } else {
+    F.quick = null; applyPQuick(k);
+  }
+}
+function proxTexto() {
+  if (S.sheet.type === 'lead') {
+    if (F.status === GANHO) return 'O cliente vai para o pós-venda com o primeiro follow-up agendado.';
+    return F.dataAcao ? 'Próximo passo: <b>' + esc(F.acao) + ' · ' + rel(F.dataAcao) + ' (' + br(F.dataAcao) + ')</b>' : 'Escolha o dia do próximo passo:';
+  }
+  if (S.sheet.type === 'x') {
+    if (F.rq === 'ret') return F.ret ? 'Retorno combinado: <b>' + rel(F.ret) + ' (' + br(F.ret) + ')</b>' : 'Escolha o dia que a loja pediu:';
+    if (F.rq === 'semint') return 'A loja sai da cadência e da fila.';
+    if (F.rq === 'resp') return 'A loja vira "Respondeu". Abra a ficha para qualificar (decisor e CNPJ) e passar ao ' + esc((D.prosp && D.prosp.closer) || 'Pedro') + '.';
+    var e = ((D.prosp.etapas.filter(function (z) { return z.e === F.etapa; })[0]) || {});
+    return F.etapa ? 'Toque <b>' + esc(F.etapa) + '</b> registrado. Próximo: <b>' + esc(e.prox || '—') + ' ' + rel(dataToque(D.today, e.dias || 0)) + '</b>' : '';
+  }
+  return F.proxFU ? 'Próximo follow-up: <b>' + esc(F.tipoFU || '') + ' · ' + rel(F.proxFU) + ' (' + br(F.proxFU) + ')</b>' : 'Escolha a data do próximo follow-up:';
+}
+function renderRapido() {
+  var t = S.sheet.type, o = getItem(t, F.id); if (!o) { closeSheet(); return; }
+  var nome = t === 'lead' ? (o.loja || o.nome) : t === 'x' ? o.loja : o.cliente;
+  var h = head('Como foi?', nome) + '<div class="pb rq">' +
+    '<div class="big">' + RQ[t].map(function (r) { return '<button class="' + (F.rq === r[0] ? 'on' : '') + '" data-rq="' + r[0] + '">' + r[1] + '<small>' + r[2] + '</small></button>'; }).join('') + '</div>';
+  if (F.rq) {
+    h += '<div class="nx">' + proxTexto() + '</div>';
+    if (t === 'lead' && F.status !== GANHO) h += dateChips(F.dataAcao, [['Amanhã', 1], ['+3 dias', 3], ['+7 dias', 7], ['+15 dias', 15]], 'dataAcao', true);
+    if (t === 'lead' && F.status === GANHO) h += '<input class="fld" id="f-pedido" inputmode="decimal" placeholder="Valor do 1º pedido (opcional)" value="' + esc(F.pedido) + '">';
+    if (t === 'x' && F.rq === 'ret') h += dateChips(F.ret, [['Amanhã', 1], ['+3 dias', 3], ['+7 dias', 7], ['+15 dias', 15], ['+30 dias', 30]], 'ret', true);
+    if (t === 'pv') h += dateChips(F.proxFU, [['Amanhã', 1], ['+7 dias', 7], ['+15 dias', 15], ['+30 dias', 30], ['+60 dias', 60]], 'proxFU', true);
+  }
+  h += '<textarea class="fld" id="f-nota" style="margin-top:10px" rows="2" placeholder="Anotação (opcional)">' + esc(F.nota) + '</textarea>' +
+    '<button class="lnk" data-act="fichaCompleta">Abrir a ficha completa (etapa, perdido, temperatura, dados)</button></div>' +
+    '<div class="pf"><button class="btn primary" data-act="saveRapido" id="btnSave">' + (S.foco ? 'Salvar e ir para a próxima ›' : 'Salvar') + '</button></div>';
+  paint(h);
+  document.getElementById('panel').classList.add('compact');
+}
+function saveRapido() {
+  if (!F.rq) { toast('Toque em como foi o contato.', true); return; }
+  var t = S.sheet.type;
+  if (t === 'x') {
+    readX();
+    if (F.rq === 'ret' && !F.ret) { toast('Escolha o dia do retorno.', true); return; }
+    saveX(false);
+  } else if (t === 'lead') saveLead(); else savePV();
+}
+function fichaCompleta() {
+  var t = S.sheet.type;
+  if (t === 'lead') readLeadInputs(); else if (t === 'x') readX(); else readPV();
+  F.modo = null; S.sheet.rendered = null; document.getElementById('panel').classList.remove('compact');
+  if (t === 'lead') renderLead(); else if (t === 'x') renderX(); else renderPV();
+}
+
+/* ---------- reorganizar atrasados (leads e clientes fora da fila) ---------- */
+function planoReorg() {
+  var f = filaHoje(), N = S.reorgN;
+  var its = f.atrasFora.slice().sort(function (a, b) {
+    var pa = a.k === 'lead' ? (a.o.status === 'Negociação' ? 0 : 1) : 2, pb2 = b.k === 'lead' ? (b.o.status === 'Negociação' ? 0 : 1) : 2;
+    var va = a.k === 'lead' ? Number(a.o.potencial) || 0 : Number(a.o.total) || 0, vb = b.k === 'lead' ? Number(b.o.potencial) || 0 : Number(b.o.total) || 0;
+    return pa - pb2 || vb - va;
+  });
+  var d = D.today, n = 0;
+  return its.map(function (it) { if (n % N === 0) d = addUteis(d, 1); n++; return { it: it, data: d }; });
+}
+function openReorg() {
+  S.sheet = { type: 'reorg' }; F = { id: 'reorg' };
+  var pl = planoReorg();
+  var h = head('Reorganizar atrasados', pl.length + ' fora da fila de hoje') + '<div class="pb">' +
+    '<p>Os atrasados que não cabem na fila de hoje são espalhados pelos próximos dias úteis, começando por negociação e pelos de maior valor. Nada é apagado: só muda a data do próximo passo.</p>' +
+    '<div class="lbl">Quantos por dia?</div><div class="chips">' + [3, 4, 6, 8].map(function (n) { return '<button class="chip' + (S.reorgN === n ? ' on' : '') + '" data-reorgn="' + n + '">' + n + ' por dia</button>'; }).join('') + '</div>' +
+    (pl.length ? '<div class="note" style="margin-top:10px">De ' + br(pl[0].data) + ' a ' + br(pl[pl.length - 1].data) + '.</div>' +
+      '<ul class="rlist">' + pl.slice(0, 40).map(function (r) { var o = r.it.o; return '<li><b>' + esc(r.it.k === 'lead' ? (o.loja || o.nome) : o.cliente) + '</b><span>' + esc(r.it.k === 'lead' ? o.status : 'Cliente') + ' · vai para ' + br(r.data) + '</span></li>'; }).join('') + (pl.length > 40 ? '<li><span>+ ' + (pl.length - 40) + '</span></li>' : '') + '</ul>' : '<p class="note">Nada para reorganizar.</p>') +
+    '</div><div class="pf"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="reorgGo" id="btnSave"' + (pl.length ? '' : ' disabled') + '>Reorganizar ' + pl.length + '</button></div>';
+  openSheet(h);
+}
+async function reorgGo() {
+  var pl = planoReorg(), btn = document.getElementById('btnSave'), ok = 0;
+  btn.disabled = true;
+  for (var i = 0; i < pl.length; i++) {
+    var r = pl[i];
+    btn.textContent = 'Reorganizando ' + (i + 1) + ' de ' + pl.length + '…';
+    try {
+      if (r.it.k === 'lead') { var res = await call('crmUpdateLead', r.it.id, { dataAcao: r.data }); replaceLead(res.lead); }
+      else upsertPV(await call('crmUpdatePV', r.it.id, { proxFU: r.data }));
+      ok++;
+    } catch (e) { toast(e.message, true); break; }
+  }
+  closeSheet(); render(); toast(ok + ' atrasados reorganizados ✓');
+}
+
+/* ---------- busca única (lead, prospecção e cliente) ---------- */
+function openBusca() {
+  S.sheet = { type: 'busca' }; F = { id: 'busca' };
+  openSheet(head('Buscar loja', 'Nome, cidade, telefone, Instagram ou CNPJ') + '<div class="pb"><input class="fld" id="gq" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔎 Digite para buscar"><div id="gres" class="gres"></div></div>');
+  setTimeout(function () { var i = document.getElementById('gq'); if (i) i.focus(); }, 60);
+}
+function buscaRes(t) {
+  var q = String(t || '').trim().toLowerCase(), dq = digits(t), out = [];
+  var el = document.getElementById('gres'); if (!el) return;
+  if (q.length < 2) { el.innerHTML = ''; return; }
+  var tem = function (o, ks) { return ks.some(function (k) { return String(o[k] || '').toLowerCase().indexOf(q) >= 0; }) || (dq.length >= 4 && ks.some(function (k) { return digits(o[k]).indexOf(dq) >= 0 && /whats|doc|cnpj/.test(k); })); };
+  D.leads.forEach(function (l) { if (tem(l, ['loja', 'nome', 'cidade', 'email', 'id', 'insta', 'whats', 'doc'])) out.push({ a: 'lead:' + l.id, k: 'Lead', n: l.loja || l.nome, s: [l.cidade, l.status, l.resp].filter(Boolean).join(' · '), o: l.tipo === 'Aberto' ? 0 : 3 }); });
+  D.pv.forEach(function (p) { if (tem(p, ['cliente', 'contato', 'cidade', 'id', 'whats'])) out.push({ a: 'cliente:' + p.id, k: 'Cliente', n: p.cliente, s: [p.cidade, p.status, p.vend].filter(Boolean).join(' · '), o: 1 }); });
+  if (D.prosp) D.prosp.rows.forEach(function (x) { if (tem(x, ['loja', 'cidade', 'insta', 'id', 'whats', 'cnpj'])) out.push({ a: 'prosp:' + x.id, k: 'Prospecção', n: x.loja, s: [[x.cidade, x.uf].filter(Boolean).join('/'), x.status, x.resp].filter(Boolean).join(' · '), o: 2 }); });
+  out.sort(function (a, b) { return a.o - b.o || String(a.n).localeCompare(String(b.n)); });
+  el.innerHTML = out.length ? out.slice(0, 40).map(function (r) { return '<button class="sr" data-abre="' + esc(r.a) + '"><span class="k">' + r.k + '</span><b>' + esc(r.n) + '</b><small>' + esc(r.s) + '</small></button>'; }).join('') + (out.length > 40 ? '<p class="note">+ ' + (out.length - 40) + ' resultados. Digite mais para filtrar.</p>' : '')
+    : '<p class="note">Nada encontrado para “' + esc(t) + '”. Use o + para cadastrar.</p>';
+}
+
+/* ---------- Placar (metas de cada pessoa) ---------- */
+function numerosDe(n) {
+  var hoje = D.today, mes = hoje.slice(0, 7), sem7 = addDays(hoje, -6);
+  var L = D.leads.filter(function (l) { return mesmoNome(l.resp, n); }), P = D.pv.filter(function (p) { return mesmoNome(p.vend, n); });
+  var X = D.prosp ? D.prosp.rows.filter(function (x) { return mesmoNome(x.resp, n); }) : [];
+  var feitos = L.filter(function (l) { return l.ultContato === hoje; }).length + P.filter(function (p) { return p.ultContato === hoje; }).length + X.filter(function (x) { return x.ultToque === hoje; }).length;
+  return {
+    n: n, sdr: ehSdr(n), lim: limiteDe(n), feitos: feitos, m: METAS[n] || {},
+    atrL: L.filter(function (l) { return l.tipo === 'Aberto' && l.dataAcao && l.dataAcao < hoje; }).length,
+    atrP: P.filter(function (p) { return p.status !== 'Encerrado' && p.proxFU && p.proxFU < hoje; }).length,
+    semFU: P.filter(function (p) { return p.status !== 'Encerrado' && p.status !== 'Inativo' && !p.proxFU; }).length,
+    atrX: X.filter(function (x) { return (x.status === PSK.CADENCIA || x.status === PSK.SEM_RETORNO) && x.prox && x.prox < hoje; }).length,
+    vend: vendidoMes(n), vendTot: soma(P, function (p) { return Number(p.vendTotal); }),
+    ganhosMes: L.filter(function (l) { return l.tipo === 'Ganho' && l.mudStatus && msIso(l.mudStatus).slice(0, 7) === mes; }).length,
+    qualif: qualifMes(n), toq7: X.filter(function (x) { return x.ultToque && x.ultToque >= sem7; }).length,
+    resp: X.filter(function (x) { return [PSK.RESPONDEU, PSK.QUALIFICADO, PSK.CLIENTE].indexOf(x.status) >= 0; }).length,
+    abord: X.filter(function (x) { return [PSK.ABORDAR, PSK.FORA, PSK.JA_LEAD, PSK.JA_CLIENTE].indexOf(x.status) < 0 && x.status; }).length,
+    fila: X.filter(function (x) { return x.status === PSK.ABORDAR; }).length,
+    cli: P.filter(function (p) { return p.status !== 'Encerrado'; }).length,
+    emDia: P.filter(function (p) { return p.status !== 'Encerrado' && p.proxFU && p.proxFU >= hoje; }).length
+  };
+}
+function placarEquipe() {
+  var pess = D.sellers.slice();
+  var linhas = pess.map(numerosDe);
+  var bar = function (v, m) { return m ? '<span class="mtr"><span class="pbar ok" style="display:block"><i style="width:' + Math.min(100, Math.round(100 * v / m)) + '%"></i></span>' : '<span class="mtr">'; };
+  return '<section class="pc full"><div class="lbl">Placar de hoje e do mês</div><p class="hint">Metas de nov–dez/26 aprovadas em 27/11. Atrasados = próximos passos e follow-ups com data vencida (prospecção: toques da cadência).</p>' +
+    '<div class="tw"><table class="pt"><thead><tr><th>Pessoa</th><th>Contatos hoje</th><th>Atrasados</th><th>Mês</th><th>Sem follow-up</th></tr></thead><tbody>' +
+    linhas.map(function (r) {
+      var mesTxt = r.sdr ? bar(r.qualif, r.m.qualifMes) + r.qualif + (r.m.qualifMes ? '/' + r.m.qualifMes : '') + ' qualificadas</span>' : bar(r.vend, r.m.vendaMes) + money(r.vend) + (r.m.vendaMes ? ' / ' + money(r.m.vendaMes) : '') + '</span>';
+      var atr = r.sdr ? r.atrX : r.atrL + r.atrP;
+      return '<tr><td><button class="lk" data-vervend="' + esc(r.n) + '">' + esc(r.n) + '</button></td><td>' + bar(r.feitos, r.lim) + r.feitos + '/' + r.lim + '</span></td><td' + (atr ? ' class="bad"' : '') + '>' + atr + '</td><td>' + mesTxt + '</td><td' + (r.semFU ? ' class="bad"' : ' class="mu"') + '>' + r.semFU + '</td></tr>';
+    }).join('') + '</tbody></table></div><div id="integ" class="integ"></div></section>';
+}
+function viewPlacar() {
+  if (D.admin && S.vend === 'Todos') return '<h1>Placar</h1><div class="date">Equipe · ' + esc(mesCurto()) + '</div><div class="pn">' + placarEquipe() + '</div>';
+  var r = numerosDe(dono());
+  var k = function (v, t, i, pc) { return '<div class="kpi"><b>' + v + '</b><span>' + t + '</span>' + (pc != null ? '<div class="prog lt"><i style="width:' + Math.min(100, pc) + '%"></i></div>' : '') + (i ? '<i>' + i + '</i>' : '') + '</div>'; };
+  var out = '<h1>Meu placar</h1><div class="date">' + esc(r.n) + ' · ' + esc(mesCurto()) + '</div><div class="kpis">';
+  if (r.sdr) {
+    out += k(r.feitos + '/' + r.lim, 'Toques hoje', '', Math.round(100 * r.feitos / r.lim)) +
+      k(r.qualif + (r.m.qualifMes ? '/' + r.m.qualifMes : ''), 'Qualificadas no mês', 'passadas ao ' + esc((D.prosp && D.prosp.closer) || 'Pedro'), r.m.qualifMes ? Math.round(100 * r.qualif / r.m.qualifMes) : null) +
+      k(nf(r.toq7), 'Lojas tocadas em 7 dias', '') + k(pct(r.resp, r.abord), 'Taxa de resposta', r.resp + ' de ' + r.abord + ' abordadas') +
+      k(nf(r.atrX), 'Toques atrasados', r.atrX ? 'entram na fila por ordem de tier' : 'em dia 👏') + k(nf(r.fila), 'Lojas novas na fila', '');
+  } else {
+    out += k(money(r.vend) || 'R$ 0', 'Vendido no mês (Tiny)', r.m.vendaMes ? 'meta ' + money(r.m.vendaMes) : '', r.m.vendaMes ? Math.round(100 * r.vend / r.m.vendaMes) : null) +
+      k(r.feitos + '/' + r.lim, 'Contatos hoje', '', Math.round(100 * r.feitos / r.lim)) +
+      k(nf(r.ganhosMes), '1ºs pedidos no mês', '') + k(nf(r.atrL), 'Leads atrasados', r.atrL ? 'meta: 0 no fim da semana' : 'em dia 👏') +
+      k(pct(r.emDia, r.cli), 'Clientes com follow-up em dia', r.emDia + ' de ' + r.cli) + k(money(r.vendTot) || 'R$ 0', 'Vendido por você (total Tiny)', '');
+  }
+  return out + '</div>' + (r.sdr ? '' : '<p class="note">Vendido = notas do Olist Tiny em que você é o vendedor da nota. Notas sem vendedor não contam.</p>');
+}
+
+/* ---------- Mais ---------- */
+function viewMais() {
+  var it = [];
+  if (podeRoteiro()) it.push(['data-tab="visitas"', ICON.pin, 'Visitas e roteiros', 'Lojas por rota, roteiro e prestação de contas']);
+  if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
+  it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);
+  if (D.admin) it.push(['data-tab="painel"', ICON.users, 'Painel do gestor', 'Equipe, funil, origens, perdas, acessos e exportações']);
+  it.push(['data-act="playbook"', ICON.chat, 'Playbook e roteiros', 'Mensagens de cada etapa, prontas para copiar']);
+  it.push(['data-act="busca"', ICON.search, 'Buscar loja', 'Em leads, prospecção e clientes']);
+  return '<h1>Mais</h1><div class="date">' + esc(D.me) + ' · ' + esc(D.papel) + '</div><div class="mais">' +
+    it.map(function (i) { return '<button ' + i[0] + '>' + i[1] + '<span><b>' + i[2] + '</b><small>' + i[3] + '</small></span></button>'; }).join('') +
+    '<button data-act="sairApp">' + ICON.users + '<span><b>Sair</b><small>Entrar com outro e-mail</small></span></button></div>';
+}
+
+/* ---------- saúde das integrações (gestor) ---------- */
+function carregarInteg() {
+  var el = document.getElementById('integ'); if (!el || !D.admin) return;
+  sb.from('tiny_sync_execucoes').select('inicio,notas_lidas,notas_b2b,erro').order('inicio', { ascending: false }).limit(1).then(function (r) {
+    var e = document.getElementById('integ'); if (!e) return;
+    if (r.error || !r.data || !r.data.length) { e.innerHTML = ''; return; }
+    var x = r.data[0], d = new Date(x.inicio), horas = (Date.now() - d) / 36e5;
+    var ok = !x.erro && horas < 30;
+    e.innerHTML = '<span class="dot' + (ok ? '' : ' w') + '"></span>Tiny: última sincronização ' + d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
+      ' · ' + (x.notas_lidas || 0) + ' notas lidas, ' + (x.notas_b2b || 0) + ' de lojista' + (x.erro ? ' · ' + esc(x.erro) : '') + (horas >= 30 ? ' · atrasada' : '');
+  });
+}
+
+/* ---------- eventos da v4 ---------- */
+document.addEventListener('click', function (e) {
+  var t = e.target.closest && e.target.closest('[data-act],[data-rq],[data-fst],[data-reorgn],[data-vervend]');
+  if (!t) return;
+  var d = t.dataset;
+  if (d.rq) { if (S.sheet.type === 'lead') readLeadInputs(); else if (S.sheet.type === 'x') readX(); else readPV(); applyRq(d.rq); renderRapido(); return; }
+  if (d.fst) { S.fst = d.fst; render(); return; }
+  if (d.reorgn) { S.reorgN = Number(d.reorgn); openReorg(); return; }
+  if (d.vervend) { S.vend = d.vervend; S.tab = 'hoje'; render(); window.scrollTo(0, 0); return; }
+  switch (d.act) {
+    case 'close': S.foco = null; break;
+    case 'comecar': comecar(); break;
+    case 'pular': if (S.foco) { S.foco.i++; if (S.foco.i >= S.foco.lista.length) { S.foco = null; closeSheet(); render(); } else abrirFoco(); } break;
+    case 'sairFoco': S.foco = null; closeSheet(); render(); break;
+    case 'saveRapido': saveRapido(); break;
+    case 'fichaCompleta': fichaCompleta(); break;
+    case 'reorg': openReorg(); break;
+    case 'reorgGo': reorgGo(); break;
+    case 'verFora': S.verFora = !S.verFora; render(); break;
+    case 'busca': closeSheet(); openBusca(); break;
+    case 'sairApp': sair(); break;
+  }
+});
+document.addEventListener('input', function (e) { if (e.target.id === 'gq') buscaRes(e.target.value); });
 
 /* ---------- eventos da v3 ---------- */
 document.addEventListener('submit', function (e) { if (e.target && (e.target.id === 'fNew' || e.target.id === 'fNewX')) e.preventDefault(); });
