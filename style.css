@@ -414,3 +414,14 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 .integ .dot.w{background:var(--today)}
 @media (min-width:960px){.mm b{font-size:34px}}
 .panel.compact{top:auto;max-height:calc(100% - max(4vh,env(safe-area-inset-top)))}
+/* v4.1 · linha do tempo e metas */
+#d-hist summary small{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+.hist.tl li{border-left:3px solid var(--line);padding:6px 0 8px 10px;margin:0 0 2px;list-style:none}
+.hist.tl{padding-left:2px}
+.hist.tl li.nf{border-left-color:var(--ok)} .hist.tl li.vis{border-left-color:var(--brown3)} .hist.tl li.pt{border-left-color:var(--terra)} .hist.tl li.tq{border-left-color:var(--wa)}
+.hist.tl li .tx{font-size:13px;color:var(--muted2);margin-top:2px}
+.hist.tl li small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.obsd{margin-top:8px}
+.mtl{display:grid;grid-template-columns:90px 1fr 1fr;gap:10px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
+.mtl label{font-size:12px;color:var(--muted);display:grid;gap:4px}
+@media (max-width:520px){.mtl{grid-template-columns:1fr 1fr}.mtl b{grid-column:1/-1}}

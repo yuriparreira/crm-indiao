@@ -362,7 +362,7 @@ function viewPainel() {
   var sem60 = P.filter(function (p) { var d = semCompra(p); return p.status !== 'Encerrado' && d != null && d > 60; }).length;
   var outros = rec - soma(P, function (p) { return Number(p.vendTotal); });
 
-  out += '<div class="pn" style="margin-bottom:16px">' + placarEquipe() + '</div>';
+  out += '<div class="pn" style="margin-bottom:16px">' + placarEquipe() + metasEditor() + '</div>';
   out += '<div class="links" style="margin:-6px 0 14px"><button data-act="acessos">👥 Acessos ao CRM</button><button data-act="expL">⬇️ Leads (CSV)</button><button data-act="expX">⬇️ Prospecção (CSV)</button><button data-act="expPV">⬇️ Pós-venda (CSV)</button></div>';
   out += '<div class="pn">' +
     '<section class="pc full"><div class="lbl">Precisa de atenção agora <span class="n" style="color:var(--late)">' + att.length + '</span></div>' +
@@ -861,24 +861,31 @@ function renderLead() {
     '<div class="f"><label>Instagram</label><input class="fld" data-dado="insta" autocapitalize="off" value="' + esc(dv('insta')) + '" placeholder="@perfildaloja"></div>' +
     '<div class="f"><label>Potencial (R$)</label><input class="fld" data-dado="potencial" inputmode="decimal" value="' + esc(dv('potencial')) + '"></div></div>' +
     '<div class="note">' + esc(l.id) + (l.resp ? ' · responsável: ' + esc(l.resp) : ' · sem responsável (ao salvar, fica com você)') + '</div></details>' +
-    '<details id="d-hist"><summary>Anotações e histórico</summary>' + (l.obs ? '<div class="obs">' + esc(l.obs) + '</div>' : '') +
-    '<ul class="hist" id="histList">' + histHtml() + '</ul></details>' + (F.visTopo ? '' : visBlock());
+    histBlock(l.obs) + (F.visTopo ? '' : visBlock());
   h += '</div><div class="pf"><button class="btn primary" data-act="saveLead" id="btnSave">Salvar</button></div>';
   paint(h);
 }
+function histBlock(obs) {
+  return '<details id="d-hist"><summary>Linha do tempo <small>conversas, notas do Tiny, portal e visitas</small></summary>' +
+    '<ul class="hist tl" id="histList">' + histHtml() + '</ul>' + (obs ? '<details class="obsd"><summary>Anotações</summary><div class="obs">' + esc(obs) + '</div></details>' : '') + '</details>';
+}
 function histHtml() {
-  if (!F || F.hist === null) return '<li><small>Toque para carregar…</small></li>';
+  if (!F || F.hist == null) return '<li><small>Toque para carregar…</small></li>';
   if (!F.hist.length) return '<li><small>Sem registros.</small></li>';
   return F.hist.map(function (x) {
-    var d = new Date(x.t);
-    return '<li>' + esc(x.ev) + (x.para && x.de !== x.para ? ' <small>(' + esc(x.de || '—') + ' → ' + esc(x.para) + ')</small>' : '') +
-      '<br><small>' + d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</small></li>';
+    var d = new Date(x.t), k = x.k || '';
+    var cls = k === 'nf' ? 'nf' : k === 'visita' ? 'vis' : /portal/i.test(x.canal || '') ? 'pt' : k === 'toque' ? 'tq' : '';
+    var tit = esc(x.ev) + (x.valor != null && x.valor !== '' ? ' · ' + moneyC(x.valor) : '') + (x.pecas ? ' · ' + nf(x.pecas) + ' peças' : '');
+    var quando = k === 'nf' ? d.toLocaleDateString('pt-BR') : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return '<li class="' + cls + '">' + tit + (x.para && x.de !== x.para ? ' <small>(' + esc(x.de || '—') + ' → ' + esc(x.para) + ')</small>' : '') +
+      (x.txt ? '<div class="tx">' + esc(x.txt) + '</div>' : '') +
+      '<small>' + quando + (x.por ? ' · ' + esc(k === 'nf' ? 'vendedor: ' + x.por : x.por) : '') + '</small></li>';
   }).join('');
 }
 function loadHist() {
-  if (!F || F.hist !== null || S.sheet.type !== 'lead') return;
+  if (!F || F.hist != null || !S.sheet || ['lead', 'x', 'pv'].indexOf(S.sheet.type) < 0) return;
   var id = F.id;
-  call('crmHistory', id).then(function (h) { if (F && F.id === id) { F.hist = h; var el = document.getElementById('histList'); if (el) el.innerHTML = histHtml(); } })
+  sb.rpc('crm_timeline', { p_id: id }).then(function (r) { if (r.error) throw new Error(traduzErro(r.error.message)); return r.data || []; }).then(function (h) { if (F && F.id === id) { F.hist = h; var el = document.getElementById('histList'); if (el) el.innerHTML = histHtml(); } })
     .catch(function (e) { toast(e.message, true); });
 }
 function readLeadInputs() {
@@ -1034,7 +1041,7 @@ function renderX() {
     (x.endereco ? '<div class="note"><b>Endereço:</b> ' + esc(x.endereco) + '</div>' : '') +
     (x.nota !== '' && x.nota != null ? '<div class="note"><b>Google:</b> nota ' + esc(x.nota) + (x.aval ? ' · ' + esc(x.aval) + ' avaliações' : '') + '</div>' : '') +
     '<div class="note">' + esc(x.id) + (x.resp ? ' · com ' + esc(x.resp) : '') + (x.lead ? ' · lead ' + esc(x.lead) : '') + '</div></details>' +
-    (x.obs ? '<details><summary>Anotações anteriores</summary><div class="obs">' + esc(x.obs) + '</div></details>' : '') +
+    histBlock(x.obs) +
     (F.visTopo ? '' : visBlock()) + '</div><div class="pf"><button class="btn primary" data-act="saveX" id="btnSave">Salvar</button></div>';
   paint(h);
 }
@@ -1115,7 +1122,7 @@ function renderPV() {
     '<select class="fld" id="f-tipo" style="margin-top:8px">' + D.fuTipos.map(function (t) { return '<option' + (F.tipoFU === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
     '<div class="lbl">Situação</div><div class="chips">' + D.pvStatus.map(function (s) { return '<button class="chip' + (F.status === s.s ? ' on' : '') + '" data-pst="' + esc(s.s) + '">' + esc(s.s) + '</button>'; }).join('') + '</div>' +
     '<div class="lbl">Satisfação</div><div class="chips stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="' + (String(F.satisf) === String(n) ? 'on' : '') + '" data-sat="' + n + '">' + n + '★</button>'; }).join('') + '</div>' +
-    (p.obs ? '<details><summary>Anotações</summary><div class="obs">' + esc(p.obs) + '</div></details>' : '') +
+    histBlock(p.obs) +
     '<div class="note">' + esc(p.id) + ' · carteira de ' + esc(p.vend) + (p.primPed ? ' · cliente desde ' + br(p.primPed) : '') + '</div>' +
     (F.visTopo ? '' : visBlock()) + '</div><div class="pf"><button class="btn primary" data-act="savePV" id="btnSave">Salvar</button></div>';
   paint(h);
@@ -1231,7 +1238,7 @@ function refresh(silent) {
   if (!LOGADO) return Promise.resolve();
   var b = document.getElementById('refresh'); b.classList.add('spin');
   return call('crmReload').then(function (nd) {
-    D = nd; indexLists(); b.classList.remove('spin');
+    D = nd; indexLists(); b.classList.remove('spin'); carregarMetas();
     if (!S.sheet && !(silent && S.tab === 'visitas')) render(); else nav();
     if (!S.sheet && silent && S.tab === 'visitas') {
       var raiz = document.getElementById('visRoot'), foco = document.activeElement;
@@ -1418,7 +1425,7 @@ document.getElementById('sair').addEventListener('click', sair);
 
 function iniciar() {
   document.getElementById('view').innerHTML = '<div class="boot"><div>' + penaSvg() + '<p>Carregando o CRM…</p></div></div>';
-  Promise.all([call('crmReload'), carregarRotas().catch(function () { return []; })]).then(function (res) {
+  Promise.all([call('crmReload'), carregarRotas().catch(function () { return []; }), carregarMetas()]).then(function (res) {
     var nd = res[0];
     D = nd; indexLists(); LOGADO = true;
     S.vend = D.admin ? 'Todos' : D.me;
@@ -2341,7 +2348,7 @@ function placarEquipe() {
   var pess = D.sellers.slice();
   var linhas = pess.map(numerosDe);
   var bar = function (v, m) { return m ? '<span class="mtr"><span class="pbar ok" style="display:block"><i style="width:' + Math.min(100, Math.round(100 * v / m)) + '%"></i></span>' : '<span class="mtr">'; };
-  return '<section class="pc full"><div class="lbl">Placar de hoje e do mês</div><p class="hint">Metas de nov–dez/26 aprovadas em 27/11. Atrasados = próximos passos e follow-ups com data vencida (prospecção: toques da cadência).</p>' +
+  return '<section class="pc full"><div class="lbl">Placar de hoje e do mês</div><p class="hint">Metas do mês (o gestor edita logo abaixo). Atrasados = próximos passos e follow-ups com data vencida (prospecção: toques da cadência).</p>' +
     '<div class="tw"><table class="pt"><thead><tr><th>Pessoa</th><th>Contatos hoje</th><th>Atrasados</th><th>Mês</th><th>Sem follow-up</th></tr></thead><tbody>' +
     linhas.map(function (r) {
       var mesTxt = r.sdr ? bar(r.qualif, r.m.qualifMes) + r.qualif + (r.m.qualifMes ? '/' + r.m.qualifMes : '') + ' qualificadas</span>' : bar(r.vend, r.m.vendaMes) + money(r.vend) + (r.m.vendaMes ? ' / ' + money(r.m.vendaMes) : '') + '</span>';
@@ -2382,6 +2389,47 @@ function viewMais() {
     '<button data-act="sairApp">' + ICON.users + '<span><b>Sair</b><small>Entrar com outro e-mail</small></span></button></div>';
 }
 
+/* ---------- v4.1 · metas do mês na tabela crm_metas (o gestor edita no Painel) ---------- */
+var IND = { venda_mes: 'vendaMes', contatos_dia: 'contatosDia', toques_dia: 'toquesDia', qualif_mes: 'qualifMes' };
+var IND_TXT = { venda_mes: 'Vendido no mês (R$)', contatos_dia: 'Contatos por dia', toques_dia: 'Toques por dia', qualif_mes: 'Qualificadas no mês' };
+function mesIni() { return D.today.slice(0, 7) + '-01'; }
+function carregarMetas() {
+  return sb.from('crm_metas').select('pessoa,indicador,valor').eq('mes', mesIni()).then(function (r) {
+    if (r.error || !r.data || !r.data.length) return; // sem tabela ou sem metas no mês: ficam as aprovadas em 27/11
+    var m = {};
+    r.data.forEach(function (x) { (m[x.pessoa] = m[x.pessoa] || {})[IND[x.indicador]] = Number(x.valor); });
+    METAS = m;
+    if (LOGADO && !S.sheet) render();
+  }, function () { /* segue com as metas padrão */ });
+}
+function metasEditor() {
+  if (!D.admin) return '';
+  var linhas = D.sellers.map(function (n) {
+    var sdr = ehSdr(n); // SDR = quem tem meta de toques; sem meta, a pessoa aparece com meta de venda
+    var inds = sdr ? ['toques_dia', 'qualif_mes'] : ['venda_mes', 'contatos_dia'];
+    return '<div class="mtl"><b>' + esc(n) + '</b>' + inds.map(function (k) {
+      var v = (METAS[n] || {})[IND[k]];
+      return '<label>' + IND_TXT[k] + '<input class="fld" inputmode="numeric" data-meta="' + esc(n) + '|' + k + '" value="' + (v != null ? v : '') + '" placeholder="sem meta"></label>';
+    }).join('') + '</div>';
+  }).join('');
+  return '<section class="pc full"><details><summary class="lbl" style="margin:0">Metas de ' + esc(mesCurto()) + '</summary>' +
+    '<p class="hint">Valem para o mês inteiro. Deixe em branco para não ter meta. Cada pessoa vê as dela no "Meu mês" e no Placar.</p>' + linhas +
+    '<button class="btn primary" data-act="metasSave" id="btnMetas" style="margin-top:10px">Salvar metas</button></details></section>';
+}
+async function salvarMetas() {
+  var b = document.getElementById('btnMetas'), ups = [], dels = [];
+  [].forEach.call(document.querySelectorAll('[data-meta]'), function (el) {
+    var p = el.dataset.meta.split('|'), v = numBR(el.value);
+    if (v == null) dels.push(p); else ups.push({ pessoa: p[0], mes: mesIni(), indicador: p[1], valor: v });
+  });
+  b.disabled = true; b.textContent = 'Salvando…';
+  try {
+    if (ups.length) q(await sb.from('crm_metas').upsert(ups, { onConflict: 'pessoa,mes,indicador' }).select('pessoa'));
+    for (var i = 0; i < dels.length; i++) q(await sb.from('crm_metas').delete().eq('pessoa', dels[i][0]).eq('mes', mesIni()).eq('indicador', dels[i][1]));
+    await carregarMetas(); render(); toast('Metas salvas ✓');
+  } catch (e) { b.disabled = false; b.textContent = 'Salvar metas'; toast(e.message, true); }
+}
+
 /* ---------- saúde das integrações (gestor) ---------- */
 function carregarInteg() {
   var el = document.getElementById('integ'); if (!el || !D.admin) return;
@@ -2416,6 +2464,7 @@ document.addEventListener('click', function (e) {
     case 'verFora': S.verFora = !S.verFora; render(); break;
     case 'busca': closeSheet(); openBusca(); break;
     case 'sairApp': sair(); break;
+    case 'metasSave': salvarMetas(); break;
   }
 });
 document.addEventListener('input', function (e) { if (e.target.id === 'gq') buscaRes(e.target.value); });

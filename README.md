@@ -15,4 +15,9 @@ Front-end estático (GitHub Pages, `crm.indiaostore.com.br`) sobre o Supabase (p
 - **Próxima ação obrigatória** para lead aberto e cliente ativo. **Reorganizar atrasados** espalha os atrasados fora da fila pelos próximos dias úteis.
 - **Menu por papel**, **busca única**, **Placar**, **Mais**, funil em lista no celular, negócio parado colorido.
 - **Teste local sem login:** `python -m http.server 8766` nesta pasta → `teste.html?papel=gestor|vendas|sdr&me=Ian`. O mock (`_teste/mock-supabase.js`, fora do git) tem dados fictícios na carga real de 27/11.
-- **v4.1 (aguarda aprovo):** `sql/crm_v4_1_timeline_metas_followup.sql`: linha do tempo, metas e follow-up automático.
+## v4.1 (27/11/2026, SQL aplicado com o aprovo do Yuri)
+- `sql/crm_v4_1_timeline_metas_followup.sql` (+ ajuste `crm_v4_1b`: valor da NF como número):
+  - `crm_timeline(p_id)`: conversas, NFs do Tiny com peças, "Quero/Repor" do portal e visitas, com a mesma regra de acesso do `crm_history`.
+  - Tabela `crm_metas` (RLS: todos leem, só o gestor grava), editada no Painel, em "Metas do mês".
+  - Gatilho `pos_venda_fu`: o pós-venda nunca fica sem follow-up. Cliente novo do Tiny: "Confirmar recebimento" em 7 dias úteis. Recompra: reposição em 45 dias.
+- Tela: "Linha do tempo" nas três fichas (lead, prospecção e cliente). O "Meu mês" e o Placar leem as metas da tabela; as metas do app.js ficam só como reserva.
