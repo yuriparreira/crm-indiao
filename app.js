@@ -390,6 +390,8 @@ function viewPainel() {
     barRows(porPV) +
     (outros > 0.5 ? '<p class="hint" style="margin:10px 0 0">' + money(outros) + ' da receita dos clientes foi vendida por outras pessoas ou está sem vendedor no Tiny.</p>' : '') + '</section>' +
     '</div>';
+  out += '<div class="pn" style="margin-top:16px"><section class="pc full" id="convVis"><div class="lbl">Visitas de campo · 1º pedido em até 60 dias</div><p class="hint">Carregando…</p></section></div>';
+  setTimeout(carregarConvVis, 0);
   return out;
 }
 
@@ -1373,6 +1375,43 @@ var PRIMEIRO_PEDIDO_BASE = 3000; // Financeiro, 16/11: base R$ 3,0 mil (R$ 3,9 m
 var MER_MIN_B2B = 6.5;           // custo de visita por 1º pedido ≤ 1º pedido ÷ 6,5
 var SIT_VISITA = ['a agendar', 'agendada', 'realizada', 'reagendar', 'cancelada'];
 var RES_VISITA = ['pedido', 'catálogo / retorno', 'sem interesse', 'reagendar', 'loja fechada'];
+/* ---------- v4.3 · conversão das visitas (pedido do Yuri, 28/11): loja visitada que não era cliente faz o 1º pedido (nota do Tiny) em até 60 dias? ---------- */
+var CONV_DIAS = 60, CONV_PREMISSA = 0.20; // premissa da modelagem 2027 (Financeiro, aba 17.1)
+function convResumo(rows) {
+  var novas = rows.filter(function (r) { return !r.cliente_antes; });
+  var maduras = novas.filter(function (r) { return !r.aguardando; }), conv = novas.filter(function (r) { return r.convertida; });
+  var custos = {}; rows.forEach(function (r) { if (r.roteiro_id) custos[r.roteiro_id] = Number(r.custo_roteiro) || 0; });
+  var custo = Object.keys(custos).reduce(function (a, k) { return a + custos[k]; }, 0);
+  return { visitas: rows.length, novas: novas.length, maduras: maduras.length, conv: conv.length, aguardando: novas.length - maduras.length,
+    recompra: rows.filter(function (r) { return r.cliente_antes && r.primeiro_pedido; }).length,
+    taxa: maduras.length ? conv.length / maduras.length : null, custo: custo, cac: conv.length ? custo / conv.length : null,
+    valor: conv.reduce(function (a, r) { return a + (Number(r.valor_primeiro) || 0); }, 0) };
+}
+function convHtml(rows, porRoteiro) {
+  if (!rows.length) return '<p class="hint" style="margin:0">Nenhuma visita realizada ainda. Quando o Pedro marcar as visitas como realizadas, aqui aparece quantas lojas novas fizeram o 1º pedido no Tiny em até ' + CONV_DIAS + ' dias (premissa do plano: ' + Math.round(CONV_PREMISSA * 100) + '%).</p>';
+  var t = convResumo(rows), pc = function (v) { return v == null ? '—' : Math.round(v * 100) + '%'; };
+  var kpi = function (v, l, i) { return '<div class="kpi"><b>' + v + '</b><span>' + l + '</span>' + (i ? '<i>' + i + '</i>' : '') + '</div>'; };
+  var h = '<div class="kpis" style="margin:6px 0 10px">' +
+    kpi(pc(t.taxa), 'Viraram cliente em ' + CONV_DIAS + ' dias', 'premissa ' + pc(CONV_PREMISSA) + (t.taxa != null ? (t.taxa >= CONV_PREMISSA ? ' · ✅ acima' : ' · ⚠️ abaixo') : '')) +
+    kpi(nf(t.conv) + ' de ' + nf(t.maduras), 'Lojas novas com 1º pedido', t.aguardando ? nf(t.aguardando) + ' ainda dentro dos ' + CONV_DIAS + ' dias' : '') +
+    kpi(t.cac != null ? moneyC(t.cac) : '—', 'Custo da viagem por loja nova', t.custo ? 'despesas ' + moneyC(t.custo) : 'sem despesas lançadas') +
+    kpi(t.valor ? moneyC(t.valor) : '—', '1º pedidos (Tiny)', t.recompra ? (t.recompra === 1 ? '1 cliente visitado recomprou' : nf(t.recompra) + ' clientes visitados recompraram') : '') + '</div>';
+  if (porRoteiro) {
+    var g = {}; rows.forEach(function (r) { var k = r.roteiro_id || '—'; (g[k] = g[k] || { nome: r.roteiro || r.rota || 'Sem roteiro', rows: [] }).rows.push(r); });
+    h += '<div class="tw"><table class="pt left"><thead><tr><th>Viagem</th><th>Lojas novas</th><th>1º pedido</th><th>Aguardando</th><th>Taxa</th><th>Custo / loja nova</th></tr></thead><tbody>' +
+      Object.keys(g).map(function (k) { var x = convResumo(g[k].rows); return '<tr><td>' + esc(g[k].nome) + '</td><td>' + nf(x.novas) + '</td><td>' + nf(x.conv) + '</td><td>' + nf(x.aguardando) + '</td><td>' + pc(x.taxa) + '</td><td>' + (x.cac != null ? moneyC(x.cac) : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+  }
+  return h + '<p class="hint" style="margin:8px 0 0">Loja nova = sem nota no Tiny antes da visita. Conta como convertida a 1ª nota em até ' + CONV_DIAS + ' dias da visita; a taxa só considera visitas com a janela de ' + CONV_DIAS + ' dias encerrada ou já convertidas.</p>';
+}
+async function carregarConvVis(roteiroId) {
+  var el = document.getElementById(roteiroId ? 'convVisRot' : 'convVis'); if (!el) return;
+  try {
+    var rows = q(await sb.rpc('crm_visitas_conversao', { p_dias: CONV_DIAS })) || [];
+    if (roteiroId) rows = rows.filter(function (r) { return r.roteiro_id === roteiroId; });
+    el.innerHTML = (roteiroId ? '' : '<div class="lbl">Visitas de campo · 1º pedido em até ' + CONV_DIAS + ' dias</div>') + convHtml(rows, !roteiroId);
+  } catch (e) { el.innerHTML = '<p class="hint">Não consegui carregar a conversão das visitas.</p>'; }
+}
 
 function podeRoteiro() { return D.papel === 'gestor' || D.papel === 'vendas'; }
 function optList(arr, sel, vazio) { return (vazio !== undefined ? '<option value="">' + esc(vazio) + '</option>' : '') + arr.map(function (x) { return '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
@@ -2018,10 +2057,12 @@ async function prestacaoContas(id) {
   var marcador = r.marcador_tiny || marcadorViagem(r), dis = pode ? '' : ' disabled';
   S.sheet = { type: 'prest', id: id }; S.prest = { r: r, desp: desp, vs: vs, total: total, reemb: reemb, km: km, marcador: marcador };
   var kpi = function (v, t, i) { return '<div class="kpi"><b>' + v + '</b><span>' + t + '</span>' + (i ? '<i>' + i + '</i>' : '') + '</div>'; };
+  setTimeout(function () { carregarConvVis(id); }, 0);
   openWide(head('Prestação de contas', r.nome) + '<div class="pb">' +
     '<p class="note" style="margin-top:0">Marcador no Tiny: <b>' + esc(marcador) + '</b> · ' + vs.length + ' paradas · ' + vs.filter(function (v) { return v.situacao === 'realizada'; }).length + ' visitas realizadas · ' + pedidos.length + ' pedido(s) ' + moneyC(pedidos.reduce(function (s, v) { return s + (Number(v.valor_pedido) || 0); }, 0)) + '</p>' +
     '<div class="kpis">' + kpi(moneyC(total), 'Total de despesas') + kpi(km != null ? km.toLocaleString('pt-BR') + ' km' : '—', 'Km rodados') + kpi(moneyC(reemb), 'A reembolsar ao Pedro') +
     kpi(cpp != null ? moneyC(cpp) : '—', 'Custo por pedido', 'teto ' + moneyC(teto)) + '</div>' +
+    '<div class="lbl">Lojas novas que compraram (Tiny, até ' + CONV_DIAS + ' dias)</div><div id="convVisRot"><p class="note">Carregando…</p></div>' +
     '<div class="lbl">Viagem</div><div class="fgrid">' +
     '<div><label>Saída</label><input class="fld" type="date" id="pv-ini" value="' + esc(r.data_inicio || '') + '"' + dis + '></div>' +
     '<div><label>Volta</label><input class="fld" type="date" id="pv-fim" value="' + esc(r.data_fim || '') + '"' + dis + '></div>' +
