@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.19';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.20';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1533,20 +1533,37 @@ document.getElementById('sair').addEventListener('click', sair);
 var OFFLINE = false;
 function erroDeRede(e) { return !navigator.onLine || /Sem conexão|Failed to fetch|NetworkError|Load failed|network|timeout/i.test(String((e && e.message) || e || '')); }
 function sessaoGuardada() { try { var k = 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token'; var v = JSON.parse(localStorage.getItem(k) || 'null'); return !!(v && (v.refresh_token || (v.currentSession && v.currentSession.refresh_token))); } catch (e) { return false; } }
+// v5.20: indicador de conexão no topo. Selo ao lado da marca (Offline / Enviando / Conectado) e linha com a hora dos dados e os pedidos na fila
+var ICON_NUVEM_OFF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20"/><path d="M5.8 5.8A7 7 0 0 0 7 19h10.5"/><path d="M21.5 16.6A4.5 4.5 0 0 0 17.5 10h-1.3A7 7 0 0 0 9.3 5.2"/></svg>';
+var ICON_SETA_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+var ICON_OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
+var NET_VOLTOU = 0;
+function nFila() { try { return (JSON.parse(localStorage.getItem('pd_fila_v1') || '[]') || []).length; } catch (e) { return 0; } }
 function faixaOffline() {
-  var b = document.getElementById('offbar'); var on = OFFLINE || !navigator.onLine;
-  if (!on) { if (b) b.remove(); document.body.classList.remove('sem-rede'); return; }
-  if (!b) { b = document.createElement('div'); b.id = 'offbar'; document.body.appendChild(b); }
+  var chip = document.getElementById('net'), bar = document.getElementById('netbar'); if (!chip || !bar) return;
+  var off = OFFLINE || !navigator.onLine, fila = nFila();
   var em = localStorage.getItem('crm_boot_em'), d = em ? new Date(em) : null;
-  b.textContent = 'Sem internet · dados deste celular' + (d ? ' de ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · pedidos saem quando a rede voltar';
-  document.body.classList.add('sem-rede');
+  var quando = d ? (d.toDateString() === new Date().toDateString() ? 'hoje, ' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ', ') + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  document.body.classList.toggle('sem-rede', off);
+  if (off) {
+    chip.className = 'net off'; chip.innerHTML = '<i></i>Offline'; chip.hidden = false;
+    bar.className = 'netbar off'; bar.hidden = false;
+    bar.innerHTML = '<span class="ic">' + ICON_NUVEM_OFF + '</span><span class="tx"><b>Sem internet</b>' + (quando ? '<span>Dados de ' + quando + '</span>' : '') + '</span>' +
+      (fila ? '<span class="fila">' + fila + (fila > 1 ? ' pedidos' : ' pedido') + ' na fila</span>' : '<span class="dica">Pedidos ficam no celular</span>');
+    return;
+  }
+  bar.hidden = true;
+  if (fila) { chip.className = 'net up'; chip.innerHTML = ICON_SETA_UP + fila + ' na fila'; chip.title = 'Pedidos guardados no celular, saindo para o CRM'; chip.hidden = false; return; }
+  if (Date.now() - NET_VOLTOU < 4000) { chip.className = 'net ok'; chip.innerHTML = ICON_OK + 'Conectado'; chip.hidden = false; setTimeout(faixaOffline, 4100); return; }
+  chip.hidden = true;
 }
+window.addEventListener('crm-fila', faixaOffline);
 window.addEventListener('offline', faixaOffline);
-window.addEventListener('online', function () { if (!LOGADO) { if (sessaoGuardada()) location.reload(); return; } if (OFFLINE) { OFFLINE = false; toast('Internet de volta. Toque em Atualizar para ver os dados novos.'); } faixaOffline(); });
+window.addEventListener('online', function () { if (!LOGADO) { if (sessaoGuardada()) location.reload(); return; } if (OFFLINE) { OFFLINE = false; toast('Internet de volta. Toque em Atualizar para ver os dados novos.'); } NET_VOLTOU = Date.now(); faixaOffline(); });
 // sinal fraco que volta sem o evento "online": a cada minuto, tenta renovar o login; deu certo, sai do modo sem internet
 setInterval(function () {
   if (!OFFLINE || !navigator.onLine) return;
-  sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) { OFFLINE = false; faixaOffline(); toast('Internet de volta. Toque em Atualizar para ver os dados novos.'); window.dispatchEvent(new Event('online')); } }).catch(function () {});
+  sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) { OFFLINE = false; NET_VOLTOU = Date.now(); faixaOffline(); toast('Internet de volta. Toque em Atualizar para ver os dados novos.'); window.dispatchEvent(new Event('online')); } }).catch(function () {});
 }, 60000);
 function iniciar() {
   document.getElementById('view').innerHTML = '<div class="boot"><div>' + penaSvg() + '<p>Carregando o CRM…</p></div></div>';

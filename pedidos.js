@@ -581,7 +581,7 @@ function corpo(acao) {
     itens: Object.keys(ped.itens).map(function (s) { return { sku: s, qtd: ped.itens[s] }; }) };
 }
 function naFila(acao) {
-    var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(corpo(acao)); lsSet('pd_fila_v1', fila);
+    var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(corpo(acao)); lsSet('pd_fila_v1', fila); window.dispatchEvent(new Event('crm-fila'));
     if (acao === 'enviar') {
       localStorage.removeItem(LS_RASC); P.tela = 'fim';
       pintar(passos(4) + '<h2>Pedido salvo no celular</h2><div class="pd-net"><b>Sem internet agora.</b> O pedido de ' + esc(P.loja.conta.nome) + ' (' + totais().pecas + ' peças, ' + brl(totais().total) + ') está guardado neste celular e é enviado sozinho quando a internet voltar com o app aberto. O PDF fica disponível depois do envio, em Pedidos.</div>' +
@@ -620,7 +620,7 @@ async function enviarFila() {
   for (var i = 0; i < fila.length; i++) {
     try { await CTX.sb.rpc('pedido_salvar', { p: fila[i] }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
   }
-  lsSet('pd_fila_v1', resto);
+  lsSet('pd_fila_v1', resto); window.dispatchEvent(new Event('crm-fila'));
   if (ok) CTX.toast(ok + ' pedido(s) salvos no celular foram enviados ✓');
   if (resto.length) CTX.toast(resto.length + ' pedido(s) não foram aceitos. Abra Pedidos para ver.', true);
 }

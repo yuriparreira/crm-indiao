@@ -480,8 +480,31 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 .back-mais{display:inline-flex}
 @media (min-width:960px){.back-mais{display:none}}
 
-/* v5.19 faixa sem internet */
-#offbar{position:fixed;left:0;right:0;top:0;z-index:300;background:#7A5418;color:#fff;font-size:12.5px;font-weight:600;text-align:center;height:calc(28px + env(safe-area-inset-top));padding:calc(6px + env(safe-area-inset-top)) 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
-body.sem-rede{padding-top:28px}
-body.sem-rede .top{top:28px}
-@media (min-width:960px){body.sem-rede .tabs-d{top:92px}}
+/* v5.20 indicador de conexão (selo ao lado da marca + linha no topo) */
+.net{display:inline-flex;align-items:center;gap:6px;flex:none;height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.net[hidden]{display:none}
+.net i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(243,197,122,.22);animation:netpulse 1.8s ease-in-out infinite}
+.net.off{background:rgba(243,197,122,.14);color:#F3C57A;border:1px solid rgba(243,197,122,.45)}
+.net.up{background:rgba(248,247,249,.10);color:var(--off);border:1px solid #5A463F}
+.net.up svg{animation:netup 1s ease-in-out infinite}
+.net.ok{background:rgba(111,191,139,.16);color:#9FDDB4;border:1px solid rgba(111,191,139,.45)}
+@keyframes netpulse{50%{opacity:.35}}
+@keyframes netup{50%{transform:translateY(-2px)}}
+.netbar{display:flex;align-items:center;gap:10px;padding:8px 16px;max-width:1240px;margin:0 auto;font-size:13px;line-height:1.25;color:#F3E3C8;border-top:1px solid rgba(243,197,122,.22)}
+.netbar[hidden]{display:none}
+.netbar.off{background:linear-gradient(90deg,rgba(243,197,122,.12),rgba(243,197,122,.04))}
+.netbar .ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(243,197,122,.18);color:#F3C57A}
+.netbar .tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;column-gap:8px;align-items:baseline}
+.netbar .tx b{color:#fff;font-size:13.5px}
+.netbar .tx span{color:#D9C6AE;font-size:12.5px}
+.netbar .fila{flex:none;background:#F3C57A;color:#261915;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.netbar .dica{flex:none;color:#BFA98E;font-size:12px}
+@media (max-width:959px){
+  /* celular: topo enxuto (Sair fica em Mais; o nome já aparece em Mais) */
+  .who #sair,.who .chipme{display:none}
+  .bar-top{gap:8px;padding:8px 12px}
+  .who{gap:6px}
+  .who select{max-width:104px;padding:6px 8px}
+}
+@media (max-width:380px){.netbar .dica{display:none}}
+@media (min-width:960px){.netbar{max-width:none;padding-left:232px}}
