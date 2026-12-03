@@ -41,3 +41,8 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
   - **Depende do modelo de e-mail do Supabase** (Authentication › Emails › Magic Link) trazer o código `{{ .Token }}`. Sem isso, o e-mail só tem o link.
 - `manifest.json` volta a `standalone`, com ícone (`icone-180.png`, `icone-512.png`) e metas do iPhone: "Compartilhar › Adicionar à Tela de Início" instala como app.
 - Pedido de teste real enviado ao Tiny em 03/12 (autorizado pelo Yuri): CRM nº 1 → Tiny nº 1354, cliente de teste CRM-TESTE-01, OC "CRM-1", em aberto.
+
+## v5.2 (03/12/2026) · preço ao vivo do Tiny, natureza, prefixo FV e marcador (Yuri)
+- **Preço de atacado ao vivo** da lista "Tabela Atacado - FOB" do Tiny (`b2b_config.fonte_preco = 'tiny'`), por variação, lido de hora em hora (`tiny-estoque` ação `precos`, rotina `tiny-precos-atacado`). A tabela do CRM fica de reserva. Voltar para a tabela do CRM: `update b2b_config set fonte_preco = 'crm'`.
+- **Pedido no Tiny** (`pedido-tiny` v1.2): OC com o prefixo do força de vendas (`FV-0001`, `pedidos.codigo`), natureza da operação `339314035` (a mesma dos pedidos do Mercos), lista de preço do Tiny e marcador "Força de Vendas". O vendedor é sempre quem tirou o pedido (`perfis.nome_tiny`).
+- App: número do pedido como `FV-0001` na lista, no PDF e no WhatsApp; tela "Preços de atacado" só mostra (o preço muda no Tiny).

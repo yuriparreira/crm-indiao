@@ -349,3 +349,17 @@ select cron.schedule('tiny-estoque-rodizio', '*/15 11-22 * * 1-6', $$select publ
 -- Envio automático ao Tiny: desligado (b2b_config.envio_tiny_ativo = false). Ligar só com o aprovo do Yuri:
 --   update b2b_config set envio_tiny_ativo = true where id = 1;
 --   e criar a rotina que reenvia aprovados que falharam: select cron.schedule('pedido-tiny-reenvio', '*/10 11-22 * * 1-6', $$select net.http_post(...pedido-tiny...)$$);
+
+-- ===== v5.2 (03/12/2026): preço ao vivo da lista do Tiny, natureza, prefixo FV e marcador =====
+alter table public.b2b_estoque add column if not exists preco numeric(10,2), add column if not exists preco_em timestamptz;
+alter table public.b2b_config
+  add column if not exists fonte_preco text not null default 'tiny' check (fonte_preco in ('tiny','crm')),
+  add column if not exists lista_preco_tiny_id bigint default 679150059,          -- "Tabela Atacado - FOB" no Tiny
+  add column if not exists lista_preco_nome text default 'Tabela Atacado - FOB',
+  add column if not exists natureza_tiny_id text default '339314035',            -- a mesma dos pedidos do Mercos
+  add column if not exists prefixo_oc text not null default 'FV-',               -- força de vendas Indião
+  add column if not exists marcador_tiny text default 'Força de Vendas';
+alter table public.pedidos add column if not exists codigo text unique;          -- FV-0001 (trigger tg_pedidos_codigo)
+-- b2b_preco_sku(sku): lista do Tiny com a tabela do CRM de reserva (ou o contrário, com fonte_preco = 'crm')
+-- pedido_salvar passa a usar b2b_preco_sku (aplicado como crm_v5_2b_pedido_salvar_preco_sku)
+select cron.schedule('tiny-precos-atacado', '5 11-22 * * 1-6', $$select public.tiny_estoque_chamar('{"acao":"precos"}'::jsonb)$$);

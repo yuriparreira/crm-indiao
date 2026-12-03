@@ -20,6 +20,19 @@ function q(r) { if (r.error) throw new Error(r.error.message); return r.data; }
 function uid() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function root() { return document.getElementById('pedRoot'); }
 function papel() { return D().papel; }
+function cod(p) { return p.codigo || ('Nº ' + p.numero); }
+// preço de atacado: lista do Tiny "Tabela Atacado - FOB" (b2b_config.fonte_preco = 'tiny') ou tabela do CRM, uma de reserva da outra
+function precoSku(sku) {
+  var l = linhaSku(sku); if (!l) return null;
+  var crm = P.cat.precos[l.sku_base] ? Number(P.cat.precos[l.sku_base].preco) : null, tiny = l.preco != null ? Number(l.preco) : null;
+  return P.cat.cfg.fonte_preco === 'crm' ? (crm != null ? crm : tiny) : (tiny != null ? tiny : crm);
+}
+function precoBase(base) {
+  var vs = (P.cat.est[base] || []).map(function (x) { return precoSku(x.sku); }).filter(function (v) { return v != null; });
+  if (!vs.length) return null;
+  var mi = Math.min.apply(null, vs), ma = Math.max.apply(null, vs);
+  return { preco: ma, min: mi, txt: mi === ma ? brl(ma) : brl(mi) + ' a ' + brl(ma) };
+}
 function gestor() { return papel() === 'gestor'; }
 
 /* ---------- dados ---------- */
@@ -34,7 +47,7 @@ async function baixarCatalogo(sb) {
   var r = await Promise.all([
     sb.from('portal_produtos').select('sku_base,nome,categoria,colecao,cores,tamanhos,grade,foto,ordem').eq('vender', true).eq('ativo', true).order('ordem'),
     sb.from('b2b_precos').select('sku_base,preco,vigente_desde'),
-    sb.from('b2b_estoque').select('sku,sku_base,cor,tamanho,disponivel,atualizado_em').eq('ativo', true),
+    sb.from('b2b_estoque').select('sku,sku_base,cor,tamanho,disponivel,atualizado_em,preco').eq('ativo', true),
     sb.from('b2b_config').select('*').eq('id', 1).maybeSingle()
   ]);
   var prods = q(r[0]) || [], precos = {}, est = {};
@@ -86,7 +99,7 @@ function totais() {
   Object.keys(P.ped.itens).forEach(function (sku) {
     var n = P.ped.itens[sku]; if (!n) return;
     var l = linhaSku(sku); if (!l) return;
-    var pr = P.cat.precos[l.sku_base]; var v = pr ? Number(pr.preco) : 0;
+    var v = precoSku(sku) || 0;
     pecas += n; sub += n * v; porBase[l.sku_base] = (porBase[l.sku_base] || 0) + n;
   });
   var desc = Math.round(sub * (Number(P.ped.desconto_pct) || 0)) / 100;
@@ -139,10 +152,10 @@ async function telaLista() {
     [['abertos', 'Em aberto'], ['liberar', 'Aguardando liberação' + (nLib ? ' (' + nLib + ')' : '')], ['todos', 'Todos']].map(function (f) { return '<button class="pd-chip' + (fil === f[0] ? ' on' : '') + '" data-pdf="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
   if (!lst.length) h += '<div class="pd-empty">Nenhum pedido aqui ainda.<br>Toque em <b>Novo pedido</b> para começar.</div>';
   h += lst.map(function (p) {
-    return '<button class="pd-card" data-pdo="' + p.id + '"><div class="l1"><b>Nº ' + p.numero + ' · ' + esc(p.loja) + '</b><span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></div>' +
+    return '<button class="pd-card" data-pdo="' + p.id + '"><div class="l1"><b>' + esc(cod(p)) + ' · ' + esc(p.loja) + '</b><span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></div>' +
       '<div class="l2">' + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + ' · ' + p.pecas + ' peças · <b>' + brl(p.total) + '</b> · ' + esc(p.vendedor) + ' · ' + br(p.criado_em) + '</div></button>';
   }).join('');
-  if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Tabela de preços B2B</button>';
+  if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Preços de atacado</button>';
   h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
   pintar(h);
 }
@@ -210,7 +223,7 @@ function telaFicha() {
     '<div>' + regraTxt() + '</div><div class="pd-info">' +
     '<div class="row"><span>Situação</span><b>' + (L.novo ? 'Loja nova (1º pedido)' : 'Cliente · ' + ((pv && pv.n_pedidos) || 1) + ' pedido(s)') + '</b></div>' +
     (nf ? '<div class="row"><span>Última nota</span><b>NF ' + esc(nf.nf) + ' · ' + br(nf.data) + ' · ' + brl(nf.valor) + '</b></div>' : '') +
-    (up ? '<div class="row"><span>Último pedido no app</span><b>Nº ' + up.numero + ' · ' + up.pecas + ' pç · ' + brl(up.total) + '</b></div>' : '') +
+    (up ? '<div class="row"><span>Último pedido no app</span><b>' + esc(cod(up)) + ' · ' + up.pecas + ' pç · ' + brl(up.total) + '</b></div>' : '') +
     '<div class="row"><span>Títulos em aberto</span><b>em breve (Tiny)</b></div>' +
     (L.condicoes && L.condicoes.motivo ? '<div class="row"><span>Condição especial</span><b>' + esc(L.condicoes.motivo) + '</b></div>' : '') +
     '</div>';
@@ -228,10 +241,10 @@ function telaProdutos() {
   var h = passos(2) + '<h2>Produtos</h2><p class="sub">' + esc(P.loja.conta.nome) + ' · estoque de ' + (cat.estoqueEm ? hora(cat.estoqueEm) : '—') + '</p>';
   Object.keys(grupos).forEach(function (g) {
     h += '<div class="pd-lbl">' + esc(g) + '</div><div class="pd-prods">' + grupos[g].map(function (p) {
-      var pr = cat.precos[p.sku_base], n = t.porBase[p.sku_base] || 0, temEst = (cat.est[p.sku_base] || []).some(function (x) { return x.disponivel > 0; });
+      var pr = precoBase(p.sku_base), n = t.porBase[p.sku_base] || 0, temEst = (cat.est[p.sku_base] || []).some(function (x) { return x.disponivel > 0; });
       return '<button class="pd-prod' + (n ? ' tem' : '') + (!pr || !temEst ? ' sem' : '') + '" data-pdp="' + esc(p.sku_base) + '">' +
         (p.img ? '<img loading="lazy" src="' + esc(p.img) + '" alt="">' : '<div class="ph"></div>') + (n ? '<span class="qt">' + n + '</span>' : '') +
-        '<div class="tx"><b>' + esc(p.nome) + '</b><small>' + esc(p.sku_base) + ' · ' + (pr ? brl(pr.preco) : 'sem preço') + (temEst ? '' : ' · sem estoque') + '</small></div></button>';
+        '<div class="tx"><b>' + esc(p.nome) + '</b><small>' + esc(p.sku_base) + ' · ' + (pr ? pr.txt : 'sem preço') + (temEst ? '' : ' · sem estoque') + '</small></div></button>';
     }).join('') + '</div>';
   });
   h += '<button class="pd-btn sec full" data-pd="voltarFicha">Voltar para a loja</button>';
@@ -240,8 +253,8 @@ function telaProdutos() {
 }
 function abrirMatriz(base) {
   var prod = P.cat.prods.filter(function (p) { return p.sku_base === base; })[0];
-  var pr = P.cat.precos[base];
-  if (!pr) { CTX.toast('Este produto ainda não tem preço na Tabela B2B. ' + (gestor() ? 'Cadastre em Pedidos > Tabela de preços.' : 'Fale com o Yuri.'), true); return; }
+  var pr = precoBase(base);
+  if (!pr) { CTX.toast('Este produto ainda não tem preço de atacado. Cadastre na lista "Tabela Atacado - FOB" do Tiny.', true); return; }
   if (!(P.cat.est[base] || []).length) { CTX.toast('Ainda não li as variações deste produto no Tiny.', true); return; }
   P.matriz = base;
   var ov = document.createElement('div'); ov.className = 'pd-ov'; ov.id = 'pdOv';
@@ -251,9 +264,9 @@ function abrirMatriz(base) {
   pintarMatriz(prod, pr);
 }
 function pintarMatriz(prod, pr) {
-  prod = prod || P.cat.prods.filter(function (p) { return p.sku_base === P.matriz; })[0]; pr = pr || P.cat.precos[P.matriz];
+  prod = prod || P.cat.prods.filter(function (p) { return p.sku_base === P.matriz; })[0]; pr = pr || precoBase(P.matriz);
   var cores = coresDe(P.matriz), t = totais(), unico = Object.keys(cores).every(function (c) { return cores[c].length === 1 && cores[c][0].tamanho === 'Único'; });
-  var h = '<div class="hd">' + (prod.img ? '<img src="' + esc(prod.img) + '" alt="">' : '') + '<div><b>' + esc(prod.nome) + '</b><small>' + esc(prod.sku_base) + ' · ' + brl(pr.preco) + ' a peça · ' + (t.porBase[prod.sku_base] || 0) + ' no pedido</small></div><button class="x" data-pd="fecharMatriz" aria-label="Fechar">×</button></div>';
+  var h = '<div class="hd">' + (prod.img ? '<img src="' + esc(prod.img) + '" alt="">' : '') + '<div><b>' + esc(prod.nome) + '</b><small>' + esc(prod.sku_base) + ' · ' + pr.txt + ' a peça · ' + (t.porBase[prod.sku_base] || 0) + ' no pedido</small></div><button class="x" data-pd="fecharMatriz" aria-label="Fechar">×</button></div>';
   Object.keys(cores).sort().forEach(function (cor) {
     var linhas = cores[cor], soma = linhas.reduce(function (s, x) { return s + (P.ped.itens[x.sku] || 0); }, 0);
     h += '<div class="pd-cor"><div class="ct"><b>' + esc(cor) + (soma ? ' · ' + soma + ' pç' : '') + '</b>' +
@@ -301,9 +314,9 @@ function telaRevisar() {
   Object.keys(porBase).sort().forEach(function (k) {
     var ls = porBase[k].sort(function (a, b) { return ordTam(a.tamanho, b.tamanho); }), base = ls[0].sku_base;
     var prod = P.cat.prods.filter(function (p) { return p.sku_base === base; })[0] || { nome: base };
-    var n = ls.reduce(function (s, x) { return s + ped.itens[x.sku]; }, 0), pr = Number((P.cat.precos[base] || {}).preco || 0);
-    h += '<div class="pd-rev"><div class="t"><b>' + esc(prod.nome) + (ls[0].cor ? ' · ' + esc(ls[0].cor) : '') + '</b><b>' + brl(n * pr) + '</b></div>' +
-      '<div class="q">' + ls.map(function (x) { return esc(x.tamanho) + ' ×' + ped.itens[x.sku]; }).join(' · ') + ' = ' + n + ' pç a ' + brl(pr) + '</div>' +
+    var n = ls.reduce(function (s, x) { return s + ped.itens[x.sku]; }, 0), vt = ls.reduce(function (s, x) { return s + ped.itens[x.sku] * (precoSku(x.sku) || 0); }, 0);
+    h += '<div class="pd-rev"><div class="t"><b>' + esc(prod.nome) + (ls[0].cor ? ' · ' + esc(ls[0].cor) : '') + '</b><b>' + brl(vt) + '</b></div>' +
+      '<div class="q">' + ls.map(function (x) { return esc(x.tamanho) + ' ×' + ped.itens[x.sku]; }).join(' · ') + ' = ' + n + ' pç a ' + brl(n ? vt / n : 0) + '</div>' +
       '<button data-pdp="' + esc(base) + '">Editar</button></div>';
   });
   var conds = condicoesPermitidas(), teto = tetoDesc();
@@ -371,7 +384,7 @@ async function salvar(acao) {
       }
       telaFim(r);
     }
-    else { salvarLocal(); CTX.toast('Rascunho Nº ' + r.numero + ' salvo ✓'); }
+    else { salvarLocal(); CTX.toast('Rascunho ' + cod(r) + ' salvo ✓'); }
   } catch (e) { CTX.toast(e.message, true); if (bt) { bt.disabled = false; bt.textContent = acao === 'enviar' ? 'Enviar pedido' : 'Salvar rascunho'; } }
 }
 async function enviarFila() {
@@ -385,13 +398,13 @@ async function enviarFila() {
   if (resto.length) CTX.toast(resto.length + ' pedido(s) não foram aceitos. Abra Pedidos para ver.', true);
 }
 function textoWhats(p) {
-  return 'Olá! Aqui é da Indião Store. Segue o pedido Nº ' + p.numero + ' da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
+  return 'Olá! Aqui é da Indião Store. Segue o pedido ' + cod(p) + ' da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
     '. Pagamento: ' + (p.pagamento || '—') + '. Entrega: ' + (p.entrega === 'FOB' ? 'FOB (frete por conta da loja)' : 'entrega Indião') +
     '. Válido até ' + br(p.validade) + '. Para confirmar, é só responder OK.';
 }
 function telaFim(p) {
   P.tela = 'fim';
-  var h = passos(4) + '<h2>Pedido Nº ' + p.numero + '</h2>';
+  var h = passos(4) + '<h2>Pedido ' + esc(cod(p)) + '</h2>';
   if (p.status === 'aprovado') h += '<div class="pd-ok"><b>Aprovado automaticamente.</b> Está dentro da política. ' + (P.cat.cfg.envio_tiny_ativo ? 'Ele segue para o Tiny em instantes.' : 'O gestor lança no Tiny enquanto o envio automático não é ligado.') + '</div>';
   else if (p.status === 'no_tiny') h += '<div class="pd-ok"><b>Aprovado e já no Tiny</b>' + (p.tiny_numero ? ' (pedido ' + esc(p.tiny_numero) + ')' : '') + '.</div>';
   else if (p.status === 'erro') h += '<div class="pd-warn"><b>Não entrou no Tiny.</b> ' + esc(p.tiny_erro || '') + '</div>';
@@ -407,7 +420,7 @@ async function abrirPedido(id) {
   try {
     var p = q(await CTX.sb.rpc('pedido_json', { p_id: id }));
     P.res = p; await carregarCatalogo();
-    var h = '<h2>Pedido Nº ' + p.numero + '</h2><p class="sub">' + esc(p.loja) + ' · <span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></p>';
+    var h = '<h2>Pedido ' + esc(cod(p)) + '</h2><p class="sub">' + esc(p.loja) + ' · <span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></p>';
     if (p.motivos && p.motivos.length && p.status === 'aguardando_liberacao') h += '<div class="pd-warn">' + p.motivos.map(esc).join('<br>') + '</div>';
     if (p.tiny_erro) h += '<div class="pd-warn">' + esc(p.tiny_erro) + '</div>';
     var grupos = {};
@@ -457,7 +470,7 @@ function htmlPdf(p) {
   var th = 'background:#261915;color:#F8F4F3;padding:2mm 1.5mm;font-weight:700;font-size:8.5pt;text-align:left';
   return '<div style="width:190mm;font-family:Familjen Grotesk,Arial,sans-serif;font-size:9pt;color:#261915">' +
     '<div style="background:#261915;color:#F8F4F3;padding:6mm 8mm;display:flex;justify-content:space-between;align-items:flex-end"><div style="font-family:Jockey One,Arial;font-size:22pt;letter-spacing:1px">INDIÃO<span style="font-size:9pt;margin-left:2mm">STORE</span></div>' +
-    '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">PEDIDO DE ATACADO</div><div>Nº ' + p.numero + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div></div></div>' +
+    '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">PEDIDO DE ATACADO</div><div>' + esc(cod(p)) + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div></div></div>' +
     '<div style="height:2mm;background:#BD5535"></div>' +
     '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.cnpj ? 'CNPJ ' + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
     '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) + '</div></div>' +
@@ -477,16 +490,16 @@ async function gerarPdf(p) {
   var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:190mm;z-index:-1;background:#fff'; box.innerHTML = htmlPdf(p); document.body.appendChild(box);
   var y = window.scrollY; window.scrollTo(0, 0);
   try {
-    return await window.html2pdf().set({ margin: [8, 10, 8, 10], filename: 'Pedido-Indiao-' + p.numero + '.pdf', image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 900 }, jsPDF: { unit: 'mm', format: 'a4' } }).from(box.firstChild).outputPdf('blob');
+    return await window.html2pdf().set({ margin: [8, 10, 8, 10], filename: 'Pedido-Indiao-' + cod(p).replace(/\W+/g, '') + '.pdf', image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 900 }, jsPDF: { unit: 'mm', format: 'a4' } }).from(box.firstChild).outputPdf('blob');
   } finally { box.remove(); window.scrollTo(0, y); }
 }
 async function compartilhar(soBaixar) {
   var p = P.res; if (!p) return;
   try {
     CTX.toast('Gerando o PDF…');
-    var blob = await gerarPdf(p), nome = 'Pedido-Indiao-' + p.numero + '.pdf';
+    var blob = await gerarPdf(p), nome = 'Pedido-Indiao-' + cod(p).replace(/\W+/g, '') + '.pdf';
     var file = new File([blob], nome, { type: 'application/pdf' });
-    if (!soBaixar && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: textoWhats(p), title: 'Pedido Nº ' + p.numero }); return; }
+    if (!soBaixar && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: textoWhats(p), title: 'Pedido ' + cod(p) }); return; }
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
     if (!soBaixar) whatsTexto();
   } catch (e) { if (e && e.name === 'AbortError') return; CTX.toast(e.message || 'Não consegui gerar o PDF', true); }
@@ -501,6 +514,13 @@ function whatsTexto() {
 async function telaPrecos() {
   await carregarCatalogo(true);
   var c = P.cat;
+  if (c.cfg.fonte_preco !== 'crm') {
+    var hh = '<h2>Preços de atacado</h2><p class="sub">Vêm ao vivo da lista <b>' + esc(c.cfg.lista_preco_nome || 'Tabela Atacado - FOB') + '</b> do Tiny (atualizada a cada hora). Para mudar um preço, altere a lista no Tiny.</p><table class="pd-pre">' +
+      c.prods.map(function (p) { var pr = precoBase(p.sku_base), sem = (c.est[p.sku_base] || []).filter(function (x) { return precoSku(x.sku) == null; }).length;
+        return '<tr><td><b>' + esc(p.sku_base) + '</b><br><span class="pd-mini">' + esc(p.nome) + '</span></td><td style="text-align:right">' + (pr ? '<b>' + pr.txt + '</b>' : '<span class="pd-tag t">sem preço</span>') + (pr && sem ? '<br><span class="pd-tag t">' + sem + ' variação(ões) sem preço</span>' : '') + '</td></tr>'; }).join('') +
+      '</table><button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
+    P.tela = 'precos'; pintar(hh); return;
+  }
   var h = '<h2>Tabela de preços B2B</h2><p class="sub">Só produtos com "Vende" no portal. Mudança de preço só com o aprovo do Yuri; fica registrada no histórico.</p><table class="pd-pre">' +
     c.prods.map(function (p) { var pr = c.precos[p.sku_base]; return '<tr><td><b>' + esc(p.sku_base) + '</b><br><span class="pd-mini">' + esc(p.nome) + '</span></td><td>' + (pr ? '<span class="pd-mini">desde ' + br(pr.vigente_desde) + '</span>' : '<span class="pd-tag t">sem preço</span>') + '</td><td><input inputmode="decimal" data-pdpr="' + esc(p.sku_base) + '" value="' + (pr ? String(pr.preco).replace('.', ',') : '') + '"></td></tr>'; }).join('') +
     '</table><button class="pd-btn full" data-pd="salvarPrecos">Salvar preços alterados</button><button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
@@ -573,7 +593,7 @@ function onClick(e) {
     case 'baixarPdf': compartilhar(true); break;
     case 'whatsTexto': whatsTexto(); break;
     case 'liberar': CTX.sb.rpc('pedido_liberar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido liberado ✓'); abrirPedido(P.res.id); }).catch(function (x) { CTX.toast(x.message, true); }); break;
-    case 'cancelar': if (confirm('Cancelar o pedido Nº ' + P.res.numero + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
+    case 'cancelar': if (confirm('Cancelar o pedido ' + cod(P.res) + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
     case 'editar': editarPedido(); break;
     case 'precos': telaPrecos(); break;
     case 'salvarPrecos': salvarPrecos(); break;
