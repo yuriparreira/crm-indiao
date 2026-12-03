@@ -21,3 +21,17 @@ Front-end estático (GitHub Pages, `crm.indiaostore.com.br`) sobre o Supabase (p
   - Tabela `crm_metas` (RLS: todos leem, só o gestor grava), editada no Painel, em "Metas do mês".
   - Gatilho `pos_venda_fu`: o pós-venda nunca fica sem follow-up. Cliente novo do Tiny: "Confirmar recebimento" em 7 dias úteis. Recompra: reposição em 45 dias.
 - Tela: "Linha do tempo" nas três fichas (lead, prospecção e cliente). O "Meu mês" e o Placar leem as metas da tabela; as metas do app.js ficam só como reserva.
+
+## v5.0 (03/12/2026) · Pedido no CRM (substitui o Mercos)
+Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: `../pedido-no-crm/Guia-UX-App-Pedido-v1.md`.
+- **Aba Pedidos** (gestor, vendas e representante): Loja → Produtos → Revisar → Enviar. No celular, fica no menu de baixo no lugar do Funil (o Funil vai para Mais).
+  - Loja: busca por nome, cidade ou CNPJ; recentes; carteira. A ficha mostra a regra (1º pedido à vista, desconto até 5%), a última NF e o botão "Repetir último".
+  - Produtos: matriz tamanho × cor com "Grade sugerida", estoque disponível em cada tamanho (saldo − reservado do Tiny) e trava no estoque.
+  - Revisar: pagamento (só as condições liberadas), entrega FOB ou Entrega Indião, desconto com o teto, observações.
+  - Enviar: a política é conferida no banco (`pedido_salvar`). Dentro da política = aprovado sozinho; fora = "aguardando liberação" com os motivos, e o gestor libera.
+  - PDF do pedido (html2pdf, cdnjs) com fotos e o resumo da política; "Mandar PDF no WhatsApp" pelo compartilhar do celular.
+  - Sem internet: o app abre pelo service worker (`sw.js`), com cópias no celular (CRM, lojas, catálogo e estoque). O pedido feito sem sinal entra numa fila e é enviado quando a internet volta com o app aberto.
+  - Gestor: Tabela de preços B2B (com histórico) e "Condições desta loja" (prazo no 1º pedido, condições, limite, desconto máximo, pedido mínimo, validade e motivo).
+- **Banco** (`sql/crm_v5_0_pedidos.sql`): `b2b_precos` (+ histórico), `b2b_estoque`, `b2b_config` (teto 5%, meta 4%, sem pedido mínimo, validade 7 dias, `envio_tiny_ativo`), `crm_condicoes_cliente`, `pedidos`, `pedido_itens`; funções `pedido_salvar`, `pedido_json`, `pedidos_lista`, `b2b_loja`, `pedido_liberar`, `pedido_cancelar`.
+- **Edge Functions** (código em `../integracao-tiny/`): `tiny-estoque` (só leitura no Tiny: mapa das variações e estoque; rotina `tiny-estoque-rodizio`) e `pedido-tiny` (cria o pedido no Tiny com vendedor e OC "CRM-nº"; **desligado** até o aprovo do Yuri; com `simular` só monta o pedido).
+- Teste local: `teste.html?papel=vendas&me=Pedro#pedidos` (o mock tem pedidos fictícios).

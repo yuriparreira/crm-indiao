@@ -1,0 +1,612 @@
+// CRM v5.0 · Pedido no CRM (substitui o Mercos) · 03/12/2026 · Comercial
+// Plano: 7.CRM/Plano Pedido no CRM v2 - substituir Mercos.md · UX: 7.CRM/pedido-no-crm/Guia-UX-App-Pedido-v1.md
+// Fluxo: Loja → Produtos (matriz tamanho × cor com grade sugerida) → Revisar → Enviar. A política é conferida no banco (pedido_salvar).
+var CTX = null;   // { sb, D(), toast(msg, erro), esc }
+var P = { tela: 'lista', filtro: 'abertos' };
+var ORDEM_TAM = ['PP', 'P', 'M', 'G', 'GG', 'G1', 'G2', 'G3', 'XG', 'Único'];
+var GRADE_PADRAO = { P: 1, M: 2, G: 2, GG: 1, G1: 1 };
+var PORTAL = 'https://lojistas.indiaostore.com.br/';
+var ST = { rascunho: 'Rascunho', aguardando_liberacao: 'Aguardando liberação', aprovado: 'Aprovado', no_tiny: 'No Tiny', faturado: 'Faturado', cancelado: 'Cancelado', erro: 'Precisa de atenção' };
+var LS_CAT = 'pd_cat_v1', LS_RASC = 'pd_rascunho_v1', LS_REC = 'pd_recentes_v1';
+
+function esc(s) { return CTX.esc(s); }
+function D() { return CTX.D(); }
+function brl(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+function br(iso) { if (!iso) return ''; var p = String(iso).slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function hora(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+function lsGet(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço ou modo privado */ } }
+function q(r) { if (r.error) throw new Error(r.error.message); return r.data; }
+function uid() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function root() { return document.getElementById('pedRoot'); }
+function papel() { return D().papel; }
+function gestor() { return papel() === 'gestor'; }
+
+/* ---------- dados ---------- */
+async function carregarCatalogo(forcar) {
+  var c = lsGet(LS_CAT, null);
+  if (c && !forcar && P.cat) return P.cat;
+  if (!navigator.onLine && c) { P.cat = c; return c; }
+  var sb = CTX.sb;
+  try { return await baixarCatalogo(sb); } catch (e) { if (c) { P.cat = c; return c; } throw e; }
+}
+async function baixarCatalogo(sb) {
+  var r = await Promise.all([
+    sb.from('portal_produtos').select('sku_base,nome,categoria,colecao,cores,tamanhos,grade,foto,ordem').eq('vender', true).eq('ativo', true).order('ordem'),
+    sb.from('b2b_precos').select('sku_base,preco,vigente_desde'),
+    sb.from('b2b_estoque').select('sku,sku_base,cor,tamanho,disponivel,atualizado_em').eq('ativo', true),
+    sb.from('b2b_config').select('*').eq('id', 1).maybeSingle()
+  ]);
+  var prods = q(r[0]) || [], precos = {}, est = {};
+  (q(r[1]) || []).forEach(function (x) { precos[x.sku_base] = x; });
+  (q(r[2]) || []).forEach(function (x) { (est[x.sku_base] = est[x.sku_base] || []).push(x); });
+  var fotos = prods.filter(function (p) { return p.foto && p.foto.indexOf('img/') !== 0; }).map(function (p) { return p.foto; });
+  var urls = {};
+  if (fotos.length) {
+    try { var s = await sb.storage.from('portal').createSignedUrls(fotos, 3600 * 24 * 6); (s.data || []).forEach(function (x) { if (x.signedUrl) urls[x.path] = x.signedUrl; }); } catch (e) { /* sem foto */ }
+  }
+  prods.forEach(function (p) { p.img = !p.foto ? '' : p.foto.indexOf('img/') === 0 ? PORTAL + p.foto : (urls[p.foto] || ''); });
+  var maisNovo = null;
+  Object.keys(est).forEach(function (k) { est[k].forEach(function (x) { if (x.atualizado_em && (!maisNovo || x.atualizado_em > maisNovo)) maisNovo = x.atualizado_em; }); });
+  P.cat = { prods: prods, precos: precos, est: est, cfg: q(r[3]) || {}, em: new Date().toISOString(), estoqueEm: maisNovo };
+  lsSet(LS_CAT, P.cat);
+  return P.cat;
+}
+async function carregarContas() {
+  if (P.contas) return P.contas;
+  var sb = CTX.sb;
+  if (!navigator.onLine) { P.contas = lsGet('pd_contas_v1', null); if (P.contas) return P.contas; throw new Error('Sem internet e sem a lista de lojas neste celular. Abra Pedidos uma vez com internet.'); }
+  var r = await Promise.all([
+    sb.from('contas').select('id,nome,cidade,uf,cnpj,whatsapp,segmento').order('nome').limit(3000),
+    sb.from('pos_venda').select('conta_id,ultimo_pedido,vendedor')
+  ]);
+  var cli = {};
+  (q(r[1]) || []).forEach(function (p) { if (p.conta_id) cli[p.conta_id] = p; });
+  P.contas = (q(r[0]) || []).map(function (c) { c.cliente = cli[c.id] || null; return c; });
+  lsSet('pd_contas_v1', P.contas);
+  return P.contas;
+}
+async function carregarLista() { P.lista = q(await CTX.sb.rpc('pedidos_lista', { p_limite: 200 })) || []; }
+
+/* ---------- carrinho ---------- */
+function novoCarrinho(loja) {
+  P.ped = { origem_local: uid(), conta_id: loja.conta.id, itens: {}, pagamento: '', entrega: 'FOB', valor_frete: 0, desconto_pct: 0, obs: '', obs_interna: '' };
+  salvarLocal();
+}
+function salvarLocal() { if (P.ped) lsSet(LS_RASC, { ped: P.ped, loja: P.loja }); else localStorage.removeItem(LS_RASC); }
+function estoqueDe(sku) {
+  var c = P.cat, base = sku.split('-')[0];
+  var l = (c.est[base] || []).filter(function (x) { return x.sku === sku; })[0];
+  if (!l) { for (var k in c.est) { l = c.est[k].filter(function (x) { return x.sku === sku; })[0]; if (l) break; } }
+  return l;
+}
+function linhaSku(sku) { for (var k in P.cat.est) { var l = P.cat.est[k].filter(function (x) { return x.sku === sku; })[0]; if (l) return l; } return null; }
+function totais() {
+  var pecas = 0, sub = 0, porBase = {};
+  Object.keys(P.ped.itens).forEach(function (sku) {
+    var n = P.ped.itens[sku]; if (!n) return;
+    var l = linhaSku(sku); if (!l) return;
+    var pr = P.cat.precos[l.sku_base]; var v = pr ? Number(pr.preco) : 0;
+    pecas += n; sub += n * v; porBase[l.sku_base] = (porBase[l.sku_base] || 0) + n;
+  });
+  var desc = Math.round(sub * (Number(P.ped.desconto_pct) || 0)) / 100;
+  var frete = P.ped.entrega === 'Entrega Indião' ? Number(P.ped.valor_frete) || 0 : 0;
+  return { pecas: pecas, sub: sub, desc: desc, frete: frete, total: sub - desc + frete, porBase: porBase };
+}
+function ordTam(a, b) { var i = ORDEM_TAM.indexOf(a), j = ORDEM_TAM.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }
+function gradeDe(prod) {
+  var g = {}, m, re = /(\d+)\s*(PP|GG|G1|G2|G3|P|M|G)(?![A-Z0-9])/g, s = String(prod.grade || '');
+  while ((m = re.exec(s))) { if (!(m[2] in g)) g[m[2]] = +m[1]; }
+  return Object.keys(g).length ? g : GRADE_PADRAO;
+}
+function coresDe(base) {
+  var por = {};
+  (P.cat.est[base] || []).forEach(function (x) { var c = x.cor || 'Única'; (por[c] = por[c] || []).push(x); });
+  Object.keys(por).forEach(function (c) { por[c].sort(function (a, b) { return ordTam(a.tamanho, b.tamanho); }); });
+  return por;
+}
+
+/* ---------- moldura ---------- */
+function passos(n) {
+  var t = ['Loja', 'Produtos', 'Revisar', 'Enviar'];
+  return '<div class="pd-steps">' + t.map(function (x, i) { return '<span class="' + (i + 1 === n ? 'on' : i + 1 < n ? 'ok' : '') + '">' + (i + 1) + '. ' + x + '</span>'; }).join('') + '</div>';
+}
+function faixaRede() {
+  if (navigator.onLine) return '';
+  return '<div class="pd-net">Sem internet. Você pode montar o pedido; ele fica salvo neste celular e é enviado quando a internet voltar.</div>';
+}
+function pintar(h) { var r = root(); if (!r) return; var nova = P._ultima !== P.tela; P._ultima = P.tela; r.innerHTML = '<div class="pd">' + faixaRede() + h + '</div>'; if (nova) window.scrollTo(0, 0); }
+function rodape(h) { return '<div class="pd-foot"><div class="in">' + h + '</div></div>'; }
+
+/* ---------- 0. lista ---------- */
+async function telaLista() {
+  P.tela = 'lista';
+  pintar('<h2>Pedidos</h2><p class="sub">Carregando…</p>');
+  if (navigator.onLine) { try { await carregarLista(); lsSet('pd_lista_v1', P.lista); } catch (e) { P.lista = P.lista || lsGet('pd_lista_v1', []); CTX.toast(e.message, true); } }
+  else P.lista = P.lista || lsGet('pd_lista_v1', []);
+  var r = lsGet(LS_RASC, null);
+  var fil = P.filtro, lst = (P.lista || []).filter(function (p) {
+    if (fil === 'abertos') return ['rascunho', 'aguardando_liberacao', 'aprovado', 'erro'].indexOf(p.status) >= 0;
+    if (fil === 'liberar') return p.status === 'aguardando_liberacao';
+    return true;
+  });
+  var nLib = (P.lista || []).filter(function (p) { return p.status === 'aguardando_liberacao'; }).length;
+  var h = '<h2>Pedidos</h2>';
+  var fila = lsGet('pd_fila_v1', []);
+  if (fila.length) h += '<div class="pd-net"><b>' + fila.length + ' pedido(s) esperando envio</b> neste celular. Eles saem quando a internet voltar com o app aberto.</div>';
+  if (r && r.ped && r.loja) h += '<div class="pd-warn">Você tem um pedido não enviado para <b>' + esc(r.loja.conta.nome) + '</b>. <button class="pd-btn sec" data-pd="continuar" style="margin-top:8px;width:100%">Continuar esse pedido</button></div>';
+  h += '<div class="pd-chips">' +
+    [['abertos', 'Em aberto'], ['liberar', 'Aguardando liberação' + (nLib ? ' (' + nLib + ')' : '')], ['todos', 'Todos']].map(function (f) { return '<button class="pd-chip' + (fil === f[0] ? ' on' : '') + '" data-pdf="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
+  if (!lst.length) h += '<div class="pd-empty">Nenhum pedido aqui ainda.<br>Toque em <b>Novo pedido</b> para começar.</div>';
+  h += lst.map(function (p) {
+    return '<button class="pd-card" data-pdo="' + p.id + '"><div class="l1"><b>Nº ' + p.numero + ' · ' + esc(p.loja) + '</b><span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></div>' +
+      '<div class="l2">' + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + ' · ' + p.pecas + ' peças · <b>' + brl(p.total) + '</b> · ' + esc(p.vendedor) + ' · ' + br(p.criado_em) + '</div></button>';
+  }).join('');
+  if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Tabela de preços B2B</button>';
+  h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
+  pintar(h);
+}
+
+/* ---------- 1. loja ---------- */
+async function telaLoja() {
+  P.tela = 'loja';
+  pintar(passos(1) + '<h2>Para qual loja?</h2><p class="sub">Carregando lojas…</p>');
+  try { await carregarContas(); } catch (e) { CTX.toast(e.message, true); return; }
+  pintar(passos(1) + '<h2>Para qual loja?</h2><input class="pd-search" id="pdBusca" placeholder="Nome da loja, cidade ou CNPJ" autocomplete="off" value="' + esc(P.busca || '') + '"><div id="pdLojas"></div>' +
+    '<button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>');
+  listaLojas();
+  var b = document.getElementById('pdBusca'); b.addEventListener('input', function () { P.busca = b.value; listaLojas(); });
+}
+function listaLojas() {
+  var t = String(P.busca || '').trim().toLowerCase(), dg = t.replace(/\D/g, '');
+  var rec = lsGet(LS_REC, []);
+  var cards = function (arr) { return arr.map(function (c) {
+    return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b>' + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + '</div><div class="l2">' +
+      esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.cliente && c.cliente.ultimo_pedido ? ' · último pedido ' + br(c.cliente.ultimo_pedido) : '') + '</div></button>'; }).join(''); };
+  var h = '';
+  if (!t) {
+    var r = rec.map(function (id) { return P.contas.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean);
+    if (r.length) h += '<div class="pd-lbl">Recentes</div>' + cards(r);
+    var cli = P.contas.filter(function (c) { return c.cliente; }).sort(function (a, b) { return String(b.cliente.ultimo_pedido || '').localeCompare(String(a.cliente.ultimo_pedido || '')); });
+    h += '<div class="pd-lbl">Minha carteira (' + cli.length + ')</div>' + cards(cli);
+  } else {
+    var res = P.contas.filter(function (c) {
+      return String(c.nome || '').toLowerCase().indexOf(t) >= 0 || String(c.cidade || '').toLowerCase().indexOf(t) >= 0 || (dg.length >= 4 && String(c.cnpj || '').replace(/\D/g, '').indexOf(dg) >= 0);
+    }).slice(0, 40);
+    h += res.length ? cards(res) : '<div class="pd-empty">Nenhuma loja com esse nome. Confira a grafia ou cadastre a loja no CRM.</div>';
+  }
+  document.getElementById('pdLojas').innerHTML = h;
+}
+async function escolherLoja(id) {
+  pintar(passos(1) + '<p class="sub">Abrindo a loja…</p>');
+  var guard = lsGet('pd_lojas_v1', {});
+  try {
+    if (navigator.onLine) { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: id })); guard[id] = P.loja; var ks = Object.keys(guard); if (ks.length > 40) delete guard[ks[0]]; lsSet('pd_lojas_v1', guard); }
+    else {
+      var c = (P.contas || []).filter(function (x) { return x.id === id; })[0];
+      P.loja = guard[id] || { conta: c, novo: !(c && c.cliente), condicoes: null, pos_venda: c && c.cliente ? { n_pedidos: null, ultimo_pedido: c.cliente.ultimo_pedido } : null, ultima_nf: null, ultimo_pedido: null };
+    }
+    await carregarCatalogo();
+  } catch (e) { CTX.toast(e.message, true); return telaLoja(); }
+  var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
+  telaFicha();
+}
+function regraTxt() {
+  var L = P.loja, c = L.condicoes || {}, cfg = P.cat.cfg;
+  var t = [];
+  if (c.bloqueado) t.push('<span class="pd-tag t">Só à vista</span>');
+  else if (L.novo && !c.prazo_1o_pedido) t.push('<span class="pd-tag t">1º pedido: à vista</span>');
+  else if (c.condicoes && c.condicoes.length) t.push('<span class="pd-tag g">Liberado: ' + esc(c.condicoes.join(', ')) + '</span>');
+  t.push('<span class="pd-tag">Desconto até ' + (c.desconto_max != null ? c.desconto_max : cfg.teto_desconto) + '%</span>');
+  if (c.limite_credito != null) t.push('<span class="pd-tag">Limite ' + brl(c.limite_credito) + '</span>');
+  var min = c.pedido_minimo != null ? c.pedido_minimo : cfg.pedido_minimo;
+  if (min != null) t.push('<span class="pd-tag">Mínimo ' + brl(min) + '</span>');
+  return t.join('');
+}
+function telaFicha() {
+  P.tela = 'ficha';
+  var L = P.loja, c = L.conta, pv = L.pos_venda, nf = L.ultima_nf, up = L.ultimo_pedido;
+  var h = passos(1) + '<h2>' + esc(c.nome) + '</h2><p class="sub">' + esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.segmento ? ' · ' + esc(c.segmento) : '') + '</p>' +
+    '<div>' + regraTxt() + '</div><div class="pd-info">' +
+    '<div class="row"><span>Situação</span><b>' + (L.novo ? 'Loja nova (1º pedido)' : 'Cliente · ' + ((pv && pv.n_pedidos) || 1) + ' pedido(s)') + '</b></div>' +
+    (nf ? '<div class="row"><span>Última nota</span><b>NF ' + esc(nf.nf) + ' · ' + br(nf.data) + ' · ' + brl(nf.valor) + '</b></div>' : '') +
+    (up ? '<div class="row"><span>Último pedido no app</span><b>Nº ' + up.numero + ' · ' + up.pecas + ' pç · ' + brl(up.total) + '</b></div>' : '') +
+    '<div class="row"><span>Títulos em aberto</span><b>em breve (Tiny)</b></div>' +
+    (L.condicoes && L.condicoes.motivo ? '<div class="row"><span>Condição especial</span><b>' + esc(L.condicoes.motivo) + '</b></div>' : '') +
+    '</div>';
+  if (gestor()) h += '<button class="pd-btn sec full" data-pd="condicoes">Condições desta loja (gestor)</button>';
+  h += '<button class="pd-btn sec full" data-pd="trocarLoja">Trocar de loja</button>';
+  h += rodape((up ? '<button class="pd-btn sec" data-pd="repetir">Repetir último</button>' : '<div class="tt"><b>Tudo certo?</b><small>Agora escolha os produtos</small></div>') + '<button class="pd-btn" data-pd="comecar">Começar pedido ›</button>');
+  pintar(h);
+}
+
+/* ---------- 2. produtos ---------- */
+function telaProdutos() {
+  P.tela = 'produtos';
+  var cat = P.cat, t = totais(), grupos = {};
+  cat.prods.forEach(function (p) { (grupos[p.categoria || 'Outros'] = grupos[p.categoria || 'Outros'] || []).push(p); });
+  var h = passos(2) + '<h2>Produtos</h2><p class="sub">' + esc(P.loja.conta.nome) + ' · estoque de ' + (cat.estoqueEm ? hora(cat.estoqueEm) : '—') + '</p>';
+  Object.keys(grupos).forEach(function (g) {
+    h += '<div class="pd-lbl">' + esc(g) + '</div><div class="pd-prods">' + grupos[g].map(function (p) {
+      var pr = cat.precos[p.sku_base], n = t.porBase[p.sku_base] || 0, temEst = (cat.est[p.sku_base] || []).some(function (x) { return x.disponivel > 0; });
+      return '<button class="pd-prod' + (n ? ' tem' : '') + (!pr || !temEst ? ' sem' : '') + '" data-pdp="' + esc(p.sku_base) + '">' +
+        (p.img ? '<img loading="lazy" src="' + esc(p.img) + '" alt="">' : '<div class="ph"></div>') + (n ? '<span class="qt">' + n + '</span>' : '') +
+        '<div class="tx"><b>' + esc(p.nome) + '</b><small>' + esc(p.sku_base) + ' · ' + (pr ? brl(pr.preco) : 'sem preço') + (temEst ? '' : ' · sem estoque') + '</small></div></button>';
+    }).join('') + '</div>';
+  });
+  h += '<button class="pd-btn sec full" data-pd="voltarFicha">Voltar para a loja</button>';
+  h += rodape('<div class="tt"><b>' + t.pecas + ' peças · ' + brl(t.sub) + '</b><small>' + Object.keys(t.porBase).length + ' modelo(s)</small></div><button class="pd-btn" data-pd="revisar"' + (t.pecas ? '' : ' disabled') + '>Revisar ›</button>');
+  pintar(h);
+}
+function abrirMatriz(base) {
+  var prod = P.cat.prods.filter(function (p) { return p.sku_base === base; })[0];
+  var pr = P.cat.precos[base];
+  if (!pr) { CTX.toast('Este produto ainda não tem preço na Tabela B2B. ' + (gestor() ? 'Cadastre em Pedidos > Tabela de preços.' : 'Fale com o Yuri.'), true); return; }
+  if (!(P.cat.est[base] || []).length) { CTX.toast('Ainda não li as variações deste produto no Tiny.', true); return; }
+  P.matriz = base;
+  var ov = document.createElement('div'); ov.className = 'pd-ov'; ov.id = 'pdOv';
+  ov.innerHTML = '<div class="pd-sh" id="pdSh"></div>';
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  ov.addEventListener('click', function (e) { if (e.target === ov) fecharMatriz(); });
+  pintarMatriz(prod, pr);
+}
+function pintarMatriz(prod, pr) {
+  prod = prod || P.cat.prods.filter(function (p) { return p.sku_base === P.matriz; })[0]; pr = pr || P.cat.precos[P.matriz];
+  var cores = coresDe(P.matriz), t = totais(), unico = Object.keys(cores).every(function (c) { return cores[c].length === 1 && cores[c][0].tamanho === 'Único'; });
+  var h = '<div class="hd">' + (prod.img ? '<img src="' + esc(prod.img) + '" alt="">' : '') + '<div><b>' + esc(prod.nome) + '</b><small>' + esc(prod.sku_base) + ' · ' + brl(pr.preco) + ' a peça · ' + (t.porBase[prod.sku_base] || 0) + ' no pedido</small></div><button class="x" data-pd="fecharMatriz" aria-label="Fechar">×</button></div>';
+  Object.keys(cores).sort().forEach(function (cor) {
+    var linhas = cores[cor], soma = linhas.reduce(function (s, x) { return s + (P.ped.itens[x.sku] || 0); }, 0);
+    h += '<div class="pd-cor"><div class="ct"><b>' + esc(cor) + (soma ? ' · ' + soma + ' pç' : '') + '</b>' +
+      (unico ? '' : '<button class="pd-grade" data-pdg="' + esc(cor) + '">Grade sugerida</button>') + '</div><div class="pd-tams">' +
+      linhas.map(function (x) {
+        var n = P.ped.itens[x.sku] || 0, disp = Math.max(0, Math.floor(x.disponivel || 0));
+        return '<div class="pd-tam' + (n ? ' on' : '') + (disp === 0 && !n ? ' zero' : '') + (n >= disp && disp > 0 ? ' max' : '') + '"><div class="tn">' + esc(x.tamanho) + '</div>' +
+          '<div class="st"><button data-pdm="-" data-sku="' + esc(x.sku) + '" aria-label="Menos">−</button><input inputmode="numeric" data-pdi="' + esc(x.sku) + '" value="' + n + '"><button data-pdm="+" data-sku="' + esc(x.sku) + '" aria-label="Mais"' + (n >= disp ? ' disabled' : '') + '>+</button></div>' +
+          '<small>' + (disp ? 'tem ' + disp : 'sem estoque') + '</small></div>';
+      }).join('') + '</div></div>';
+  });
+  h += '<div style="padding:0 16px"><button class="pd-btn full" data-pd="fecharMatriz">Pronto</button></div>';
+  document.getElementById('pdSh').innerHTML = h;
+}
+function fecharMatriz() { var o = document.getElementById('pdOv'); if (o) o.remove(); document.body.style.overflow = ''; P.matriz = null; salvarLocal(); telaProdutos(); }
+function setQtd(sku, n) {
+  var l = linhaSku(sku); if (!l) return;
+  var disp = Math.max(0, Math.floor(l.disponivel || 0));
+  n = Math.max(0, Math.min(Math.floor(n) || 0, disp));
+  if (n) P.ped.itens[sku] = n; else delete P.ped.itens[sku];
+}
+function aplicarGrade(cor) {
+  var prod = P.cat.prods.filter(function (p) { return p.sku_base === P.matriz; })[0], g = gradeDe(prod), linhas = coresDe(P.matriz)[cor] || [], curto = [];
+  linhas.forEach(function (x) {
+    var quer = (P.ped.itens[x.sku] || 0) + (g[x.tamanho] || 0);
+    if (g[x.tamanho] && quer > Math.floor(x.disponivel || 0)) curto.push(x.tamanho);
+    setQtd(x.sku, quer);
+  });
+  if (curto.length) CTX.toast('Grade incompleta: falta estoque em ' + curto.join(', '));
+}
+
+/* ---------- 3. revisar ---------- */
+function condicoesPermitidas() {
+  var L = P.loja, c = L.condicoes || {}, cfg = P.cat.cfg;
+  var lista = (c.condicoes && c.condicoes.length ? c.condicoes : cfg.condicoes) || [];
+  var soVista = c.bloqueado || (L.novo && !c.prazo_1o_pedido);
+  return lista.map(function (x) { var av = (cfg.a_vista || []).indexOf(x) >= 0; return { v: x, ok: av || !soVista }; });
+}
+function tetoDesc() { var c = P.loja.condicoes || {}; return c.desconto_max != null ? Number(c.desconto_max) : Number(P.cat.cfg.teto_desconto || 0); }
+function telaRevisar() {
+  P.tela = 'revisar';
+  var t = totais(), ped = P.ped, porBase = {};
+  Object.keys(ped.itens).forEach(function (sku) { var l = linhaSku(sku); if (!l) return; var k = l.sku_base + '|' + (l.cor || ''); (porBase[k] = porBase[k] || []).push(l); });
+  var h = passos(3) + '<h2>Revisar pedido</h2><p class="sub">' + esc(P.loja.conta.nome) + '</p>';
+  Object.keys(porBase).sort().forEach(function (k) {
+    var ls = porBase[k].sort(function (a, b) { return ordTam(a.tamanho, b.tamanho); }), base = ls[0].sku_base;
+    var prod = P.cat.prods.filter(function (p) { return p.sku_base === base; })[0] || { nome: base };
+    var n = ls.reduce(function (s, x) { return s + ped.itens[x.sku]; }, 0), pr = Number((P.cat.precos[base] || {}).preco || 0);
+    h += '<div class="pd-rev"><div class="t"><b>' + esc(prod.nome) + (ls[0].cor ? ' · ' + esc(ls[0].cor) : '') + '</b><b>' + brl(n * pr) + '</b></div>' +
+      '<div class="q">' + ls.map(function (x) { return esc(x.tamanho) + ' ×' + ped.itens[x.sku]; }).join(' · ') + ' = ' + n + ' pç a ' + brl(pr) + '</div>' +
+      '<button data-pdp="' + esc(base) + '">Editar</button></div>';
+  });
+  var conds = condicoesPermitidas(), teto = tetoDesc();
+  if (ped.pagamento && !conds.some(function (c) { return c.v === ped.pagamento && c.ok; })) ped.pagamento = '';
+  h += '<div class="pd-lbl">Pagamento</div><div class="pd-chips">' + conds.map(function (c) { return '<button class="pd-chip' + (ped.pagamento === c.v ? ' on' : '') + '" data-pdpag="' + esc(c.v) + '"' + (c.ok ? '' : ' disabled') + '>' + esc(c.v) + '</button>'; }).join('') + '</div>';
+  if (conds.some(function (c) { return !c.ok; })) h += '<p class="pd-mini">' + (P.loja.novo ? '1º pedido é à vista. Prazo só com liberação do gestor.' : 'Esta loja está só à vista.') + '</p>';
+  h += '<div class="pd-lbl">Entrega</div><div class="pd-chips">' + ['FOB', 'Entrega Indião'].map(function (e) { return '<button class="pd-chip' + (ped.entrega === e ? ' on' : '') + '" data-pdent="' + e + '">' + (e === 'FOB' ? 'FOB (lojista contrata)' : 'Entrega Indião (perto)') + '</button>'; }).join('') + '</div>';
+  if (ped.entrega === 'Entrega Indião') h += '<div class="pd-row2"><span>Valor da entrega (R$)</span><input class="pd-in" id="pdFrete" inputmode="decimal" value="' + (ped.valor_frete || '') + '" placeholder="0 = sem custo"></div>';
+  h += '<div class="pd-lbl">Desconto</div><div class="pd-row2"><input class="pd-in" id="pdDesc" inputmode="decimal" value="' + (ped.desconto_pct || '') + '" placeholder="0"><span>% · até <b>' + teto + '%</b> sem liberação</span></div>';
+  if (Number(ped.desconto_pct) > teto) h += '<div class="pd-warn">Acima de ' + teto + '% o pedido vai para liberação do gestor antes de seguir.</div>';
+  h += '<div class="pd-lbl">Observação para o lojista</div><textarea class="pd-in" id="pdObs" rows="2" placeholder="Ex.: separar a fivela em embalagem individual">' + esc(ped.obs || '') + '</textarea>';
+  h += '<div class="pd-lbl">Observação interna</div><textarea class="pd-in" id="pdObsI" rows="2" placeholder="Só a equipe vê">' + esc(ped.obs_interna || '') + '</textarea>';
+  var cfg = P.cat.cfg, c = P.loja.condicoes || {}, min = c.pedido_minimo != null ? c.pedido_minimo : cfg.pedido_minimo;
+  if (min != null && t.total < min) h += '<div class="pd-warn">Abaixo do pedido mínimo de ' + brl(min) + '.</div>';
+  h += '<div class="pd-tot"><div class="row"><span>Peças</span><b>' + t.pecas + '</b></div><div class="row"><span>Subtotal</span><b>' + brl(t.sub) + '</b></div>' +
+    (t.desc ? '<div class="row"><span>Desconto (' + ped.desconto_pct + '%)</span><b>− ' + brl(t.desc) + '</b></div>' : '') +
+    '<div class="row"><span>Entrega</span><b>' + (ped.entrega === 'FOB' ? 'FOB' : t.frete ? brl(t.frete) : 'sem custo') + '</b></div>' +
+    '<div class="row big"><span>TOTAL</span><span>' + brl(t.total) + '</span></div></div>';
+  h += '<div class="pd-bar"><button class="pd-btn sec" data-pd="voltarProdutos">‹ Produtos</button><button class="pd-btn sec" data-pd="rascunho">Salvar rascunho</button></div>';
+  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.pagamento ? ' · ' + esc(ped.pagamento) : ' · escolha o pagamento') + '</small></div><button class="pd-btn" data-pd="enviar"' + (ped.pagamento && t.pecas ? '' : ' disabled') + '>Enviar pedido</button>');
+  pintar(h);
+  ['pdFrete', 'pdDesc', 'pdObs', 'pdObsI'].forEach(function (id) {
+    var el = document.getElementById(id); if (!el) return;
+    el.addEventListener('change', function () { lerRevisar(); telaRevisar(); });
+  });
+}
+function lerRevisar() {
+  var g = function (id) { var el = document.getElementById(id); return el ? el.value : null; };
+  var num = function (s) { return Number(String(s || '').replace(/\./g, '').replace(',', '.')) || 0; };
+  if (g('pdFrete') !== null) P.ped.valor_frete = num(g('pdFrete'));
+  if (g('pdDesc') !== null) P.ped.desconto_pct = Math.max(0, Math.min(99, num(g('pdDesc'))));
+  if (g('pdObs') !== null) P.ped.obs = g('pdObs');
+  if (g('pdObsI') !== null) P.ped.obs_interna = g('pdObsI');
+  salvarLocal();
+}
+
+/* ---------- 4. enviar ---------- */
+function corpo(acao) {
+  var ped = P.ped;
+  return { id: ped.id || null, origem_local: ped.origem_local, conta_id: ped.conta_id, pagamento: ped.pagamento, entrega: ped.entrega,
+    valor_frete: ped.entrega === 'Entrega Indião' ? ped.valor_frete : 0, desconto_pct: ped.desconto_pct, obs: ped.obs, obs_interna: ped.obs_interna, acao: acao,
+    itens: Object.keys(ped.itens).map(function (s) { return { sku: s, qtd: ped.itens[s] }; }) };
+}
+async function salvar(acao) {
+  lerRevisar();
+  if (!navigator.onLine) {
+    var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(corpo(acao)); lsSet('pd_fila_v1', fila);
+    if (acao === 'enviar') {
+      localStorage.removeItem(LS_RASC); P.tela = 'fim';
+      pintar(passos(4) + '<h2>Pedido salvo no celular</h2><div class="pd-net"><b>Sem internet agora.</b> O pedido de ' + esc(P.loja.conta.nome) + ' (' + totais().pecas + ' peças, ' + brl(totais().total) + ') está guardado neste celular e é enviado sozinho quando a internet voltar com o app aberto. O PDF fica disponível depois do envio, em Pedidos.</div>' +
+        '<button class="pd-btn full" data-pd="voltarLista">Ver pedidos</button>');
+      P.ped = null;
+    } else CTX.toast('Sem internet: rascunho salvo no celular.');
+    return;
+  }
+  var bt = document.querySelector('[data-pd="' + (acao === 'enviar' ? 'enviar' : 'rascunho') + '"]'); if (bt) { bt.disabled = true; bt.textContent = 'Enviando…'; }
+  try {
+    var r = q(await CTX.sb.rpc('pedido_salvar', { p: corpo(acao) }));
+    P.ped.id = r.id; P.res = r;
+    if (acao === 'enviar') {
+      localStorage.removeItem(LS_RASC);
+      // pedido dentro da política: segue sozinho para o Tiny quando o envio automático estiver ligado (b2b_config.envio_tiny_ativo)
+      if (r.status === 'aprovado' && P.cat.cfg.envio_tiny_ativo && CTX.sb.functions) {
+        try { await CTX.sb.functions.invoke('pedido-tiny', { body: { pedido_id: r.id } }); r = q(await CTX.sb.rpc('pedido_json', { p_id: r.id })); P.res = r; } catch (e) { /* a rotina tenta de novo */ }
+      }
+      telaFim(r);
+    }
+    else { salvarLocal(); CTX.toast('Rascunho Nº ' + r.numero + ' salvo ✓'); }
+  } catch (e) { CTX.toast(e.message, true); if (bt) { bt.disabled = false; bt.textContent = acao === 'enviar' ? 'Enviar pedido' : 'Salvar rascunho'; } }
+}
+async function enviarFila() {
+  var fila = lsGet('pd_fila_v1', []); if (!fila.length || !navigator.onLine) return;
+  var resto = [], ok = 0;
+  for (var i = 0; i < fila.length; i++) {
+    try { await CTX.sb.rpc('pedido_salvar', { p: fila[i] }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
+  }
+  lsSet('pd_fila_v1', resto);
+  if (ok) CTX.toast(ok + ' pedido(s) salvos no celular foram enviados ✓');
+  if (resto.length) CTX.toast(resto.length + ' pedido(s) não foram aceitos. Abra Pedidos para ver.', true);
+}
+function textoWhats(p) {
+  return 'Olá! Aqui é da Indião Store. Segue o pedido Nº ' + p.numero + ' da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
+    '. Pagamento: ' + (p.pagamento || '—') + '. Entrega: ' + (p.entrega === 'FOB' ? 'FOB (frete por conta da loja)' : 'entrega Indião') +
+    '. Válido até ' + br(p.validade) + '. Para confirmar, é só responder OK.';
+}
+function telaFim(p) {
+  P.tela = 'fim';
+  var h = passos(4) + '<h2>Pedido Nº ' + p.numero + '</h2>';
+  if (p.status === 'aprovado') h += '<div class="pd-ok"><b>Aprovado automaticamente.</b> Está dentro da política. ' + (P.cat.cfg.envio_tiny_ativo ? 'Ele segue para o Tiny em instantes.' : 'O gestor lança no Tiny enquanto o envio automático não é ligado.') + '</div>';
+  else if (p.status === 'no_tiny') h += '<div class="pd-ok"><b>Aprovado e já no Tiny</b>' + (p.tiny_numero ? ' (pedido ' + esc(p.tiny_numero) + ')' : '') + '.</div>';
+  else if (p.status === 'erro') h += '<div class="pd-warn"><b>Não entrou no Tiny.</b> ' + esc(p.tiny_erro || '') + '</div>';
+  else if (p.status === 'aguardando_liberacao') h += '<div class="pd-warn"><b>Aguardando liberação do gestor.</b><br>' + (p.motivos || []).map(esc).join('<br>') + '</div>';
+  h += '<div class="pd-tot"><div class="row"><span>Loja</span><b>' + esc(p.loja) + '</b></div><div class="row"><span>Peças</span><b>' + p.pecas + '</b></div><div class="row"><span>Pagamento</span><b>' + esc(p.pagamento || '—') + '</b></div><div class="row big"><span>TOTAL</span><span>' + brl(p.total) + '</span></div></div>';
+  h += '<button class="pd-btn wa full" data-pd="compartilhar">Mandar PDF no WhatsApp</button>';
+  h += '<button class="pd-btn sec full" data-pd="whatsTexto">Mandar só a mensagem</button>';
+  h += '<button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>';
+  h += '<button class="pd-btn sec full" data-pd="voltarLista">Ver pedidos</button>';
+  pintar(h);
+}
+async function abrirPedido(id) {
+  try {
+    var p = q(await CTX.sb.rpc('pedido_json', { p_id: id }));
+    P.res = p; await carregarCatalogo();
+    var h = '<h2>Pedido Nº ' + p.numero + '</h2><p class="sub">' + esc(p.loja) + ' · <span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></p>';
+    if (p.motivos && p.motivos.length && p.status === 'aguardando_liberacao') h += '<div class="pd-warn">' + p.motivos.map(esc).join('<br>') + '</div>';
+    if (p.tiny_erro) h += '<div class="pd-warn">' + esc(p.tiny_erro) + '</div>';
+    var grupos = {};
+    (p.itens || []).forEach(function (i) { var k = i.sku_base + '|' + (i.cor || ''); (grupos[k] = grupos[k] || []).push(i); });
+    Object.keys(grupos).sort().forEach(function (k) {
+      var ls = grupos[k].sort(function (a, b) { return ordTam(a.tamanho, b.tamanho); }), n = ls.reduce(function (s, x) { return s + x.qtd; }, 0);
+      var prod = P.cat.prods.filter(function (x) { return x.sku_base === ls[0].sku_base; })[0] || { nome: ls[0].sku_base };
+      h += '<div class="pd-rev"><div class="t"><b>' + esc(prod.nome) + (ls[0].cor ? ' · ' + esc(ls[0].cor) : '') + '</b><b>' + brl(n * ls[0].preco) + '</b></div><div class="q">' + ls.map(function (x) { return esc(x.tamanho) + ' ×' + x.qtd; }).join(' · ') + '</div></div>';
+    });
+    h += '<div class="pd-tot"><div class="row"><span>Pagamento</span><b>' + esc(p.pagamento || '—') + '</b></div><div class="row"><span>Entrega</span><b>' + esc(p.entrega) + '</b></div>' +
+      (Number(p.desconto_valor) ? '<div class="row"><span>Desconto (' + p.desconto_pct + '%)</span><b>− ' + brl(p.desconto_valor) + '</b></div>' : '') +
+      '<div class="row big"><span>TOTAL</span><span>' + brl(p.total) + '</span></div></div>';
+    if (gestor() && p.status === 'aguardando_liberacao') h += '<button class="pd-btn full" data-pd="liberar">Liberar este pedido</button>';
+    if (['rascunho', 'aguardando_liberacao', 'erro'].indexOf(p.status) >= 0 && (gestor() || p.vendedor === D().me)) h += '<button class="pd-btn sec full" data-pd="editar">Editar</button>';
+    if (p.status !== 'rascunho' && p.status !== 'cancelado') h += '<button class="pd-btn wa full" data-pd="compartilhar">Mandar PDF no WhatsApp</button><button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>';
+    if (['rascunho', 'aguardando_liberacao', 'aprovado', 'erro'].indexOf(p.status) >= 0 && (gestor() || p.vendedor === D().me)) h += '<button class="pd-btn sec full" data-pd="cancelar">Cancelar pedido</button>';
+    h += '<button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
+    P.tela = 'ver'; pintar(h);
+  } catch (e) { CTX.toast(e.message, true); }
+}
+async function editarPedido() {
+  var p = P.res;
+  try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); await carregarCatalogo(true); } catch (e) { CTX.toast(e.message, true); return; }
+  P.ped = { id: p.id, origem_local: p.origem_local || uid(), conta_id: p.conta_id, itens: {}, pagamento: p.pagamento || '', entrega: p.entrega, valor_frete: Number(p.valor_frete) || 0, desconto_pct: Number(p.desconto_pct) || 0, obs: p.obs || '', obs_interna: p.obs_interna || '' };
+  (p.itens || []).forEach(function (i) { P.ped.itens[i.sku] = i.qtd; });
+  salvarLocal(); telaRevisar();
+}
+
+/* ---------- PDF (layout v1, com fotos) ---------- */
+var H2P = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+function carregarH2P() {
+  if (window.html2pdf) return Promise.resolve();
+  return new Promise(function (ok, erro) { var s = document.createElement('script'); s.src = H2P; s.onload = ok; s.onerror = function () { erro(new Error('Não consegui carregar o gerador de PDF (precisa de internet)')); }; document.head.appendChild(s); });
+}
+function htmlPdf(p) {
+  var grupos = {};
+  (p.itens || []).forEach(function (i) { var k = i.sku_base + '|' + (i.cor || ''); (grupos[k] = grupos[k] || []).push(i); });
+  var tams = ['P', 'M', 'G', 'GG', 'G1'];
+  var linhas = Object.keys(grupos).sort().map(function (k) {
+    var ls = grupos[k], base = ls[0].sku_base, prod = P.cat.prods.filter(function (x) { return x.sku_base === base; })[0] || { nome: base };
+    var n = ls.reduce(function (s, x) { return s + x.qtd; }, 0), q2 = {}; ls.forEach(function (x) { q2[x.tamanho] = x.qtd; });
+    var unico = ls.every(function (x) { return x.tamanho === 'Único'; });
+    var cel = unico ? '<td colspan="5" style="text-align:center;color:#6b5a54">único · ' + n + '</td>' : tams.map(function (t) { return '<td style="text-align:center;' + (q2[t] ? '' : 'color:#D1C9C9') + '">' + (q2[t] || '–') + '</td>'; }).join('');
+    return '<tr><td style="width:13mm">' + (prod.img ? '<img src="' + prod.img + '" crossorigin="anonymous" style="width:11mm;height:11mm;object-fit:cover;border-radius:1.5mm">' : '') + '</td><td><b>' + esc(base) + '</b> ' + esc(prod.nome) + '<br><span style="color:#6b5a54;font-size:8pt">' + esc(ls[0].cor || '') + '</span></td>' + cel +
+      '<td style="text-align:right">' + n + '</td><td style="text-align:right">' + Number(ls[0].preco).toFixed(2).replace('.', ',') + '</td><td style="text-align:right">' + (n * ls[0].preco).toFixed(2).replace('.', ',') + '</td></tr>';
+  }).join('');
+  var th = 'background:#261915;color:#F8F4F3;padding:2mm 1.5mm;font-weight:700;font-size:8.5pt;text-align:left';
+  return '<div style="width:190mm;font-family:Familjen Grotesk,Arial,sans-serif;font-size:9pt;color:#261915">' +
+    '<div style="background:#261915;color:#F8F4F3;padding:6mm 8mm;display:flex;justify-content:space-between;align-items:flex-end"><div style="font-family:Jockey One,Arial;font-size:22pt;letter-spacing:1px">INDIÃO<span style="font-size:9pt;margin-left:2mm">STORE</span></div>' +
+    '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">PEDIDO DE ATACADO</div><div>Nº ' + p.numero + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div></div></div>' +
+    '<div style="height:2mm;background:#BD5535"></div>' +
+    '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.cnpj ? 'CNPJ ' + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
+    '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) + '</div></div>' +
+    '<table style="width:100%;border-collapse:collapse"><tr><th style="' + th + '"></th><th style="' + th + '">Produto</th>' + tams.map(function (t) { return '<th style="' + th + ';text-align:center">' + t + '</th>'; }).join('') + '<th style="' + th + ';text-align:right">Pç</th><th style="' + th + ';text-align:right">Preço</th><th style="' + th + ';text-align:right">Subtotal</th></tr>' + linhas + '</table>' +
+    '<div style="display:flex;justify-content:space-between;gap:6mm;margin-top:4mm"><div style="flex:1;color:#6b5a54;font-size:8pt">' + (p.obs ? '<b>Observação:</b> ' + esc(p.obs) + '<br>' : '') + 'Grade sugerida: 1P · 2M · 2G · 1GG · 1G1 (7 peças).</div>' +
+    '<div style="width:65mm"><div style="display:flex;justify-content:space-between">Peças<b>' + p.pecas + '</b></div><div style="display:flex;justify-content:space-between">Subtotal<b>' + brl(p.subtotal) + '</b></div>' +
+    (Number(p.desconto_valor) ? '<div style="display:flex;justify-content:space-between">Desconto negociado (' + p.desconto_pct + '%)<b>− ' + brl(p.desconto_valor) + '</b></div>' : '') +
+    (Number(p.valor_frete) ? '<div style="display:flex;justify-content:space-between">Entrega<b>' + brl(p.valor_frete) + '</b></div>' : '') +
+    '<div style="display:flex;justify-content:space-between;border-top:2px solid #261915;margin-top:2mm;padding-top:2mm;font-family:Jockey One,Arial;font-size:14pt">TOTAL<span style="color:#BD5535">' + brl(p.total) + '</span></div></div></div>' +
+    '<div style="margin-top:4mm;border:1px solid #D1C9C9;border-radius:2mm;padding:3mm 4mm;font-size:8pt"><b style="font-size:10pt">Política comercial, resumo</b><br>' +
+    '1º pedido: pagamento 100% antecipado, salvo condição liberada pela Indião · Prazo a partir do 2º pedido, com cadastro e análise de crédito · Grade de 7 peças sugerida; quantidades livres com o vendedor · Estoque confirmado no pagamento · Divergência ou avaria em até 7 dias corridos, com foto e nº da NF · Defeito de fabricação: troca ou crédito, sem custo · Títulos em aberto bloqueiam novos pedidos a prazo · Reajustes avisados com 15 dias.</div>' +
+    '<div style="margin-top:3mm;background:#261915;color:#F8F4F3;border-radius:2mm;padding:3mm 4mm;font-weight:700">CONFIRME RESPONDENDO "OK" AO SEU VENDEDOR NO WHATSAPP</div>' +
+    '<div style="margin-top:3mm;color:#6b5a54;font-size:7.5pt;display:flex;justify-content:space-between"><span>Indião Store Ltda · CNPJ 61.168.071/0001-92 · Jaguariúna-SP</span><span>Comercial (19) 93619-7085 · contato@indiaostore.com.br</span></div></div>';
+}
+async function gerarPdf(p) {
+  await carregarH2P();
+  var box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;width:190mm;z-index:-1;background:#fff'; box.innerHTML = htmlPdf(p); document.body.appendChild(box);
+  var y = window.scrollY; window.scrollTo(0, 0);
+  try {
+    return await window.html2pdf().set({ margin: [8, 10, 8, 10], filename: 'Pedido-Indiao-' + p.numero + '.pdf', image: { type: 'jpeg', quality: 0.9 }, html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 900 }, jsPDF: { unit: 'mm', format: 'a4' } }).from(box.firstChild).outputPdf('blob');
+  } finally { box.remove(); window.scrollTo(0, y); }
+}
+async function compartilhar(soBaixar) {
+  var p = P.res; if (!p) return;
+  try {
+    CTX.toast('Gerando o PDF…');
+    var blob = await gerarPdf(p), nome = 'Pedido-Indiao-' + p.numero + '.pdf';
+    var file = new File([blob], nome, { type: 'application/pdf' });
+    if (!soBaixar && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: textoWhats(p), title: 'Pedido Nº ' + p.numero }); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    if (!soBaixar) whatsTexto();
+  } catch (e) { if (e && e.name === 'AbortError') return; CTX.toast(e.message || 'Não consegui gerar o PDF', true); }
+}
+function whatsTexto() {
+  var p = P.res; if (!p) return;
+  var tel = String(p.whatsapp || '').replace(/\D/g, ''); if (tel && tel.length <= 11) tel = '55' + tel;
+  window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(textoWhats(p)), '_blank');
+}
+
+/* ---------- gestor: preços e condições ---------- */
+async function telaPrecos() {
+  await carregarCatalogo(true);
+  var c = P.cat;
+  var h = '<h2>Tabela de preços B2B</h2><p class="sub">Só produtos com "Vende" no portal. Mudança de preço só com o aprovo do Yuri; fica registrada no histórico.</p><table class="pd-pre">' +
+    c.prods.map(function (p) { var pr = c.precos[p.sku_base]; return '<tr><td><b>' + esc(p.sku_base) + '</b><br><span class="pd-mini">' + esc(p.nome) + '</span></td><td>' + (pr ? '<span class="pd-mini">desde ' + br(pr.vigente_desde) + '</span>' : '<span class="pd-tag t">sem preço</span>') + '</td><td><input inputmode="decimal" data-pdpr="' + esc(p.sku_base) + '" value="' + (pr ? String(pr.preco).replace('.', ',') : '') + '"></td></tr>'; }).join('') +
+    '</table><button class="pd-btn full" data-pd="salvarPrecos">Salvar preços alterados</button><button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
+  P.tela = 'precos'; pintar(h);
+}
+async function salvarPrecos() {
+  var mud = [];
+  document.querySelectorAll('[data-pdpr]').forEach(function (i) {
+    var b = i.dataset.pdpr, v = Number(String(i.value).replace(/\./g, '').replace(',', '.')), at = P.cat.precos[b];
+    if (v > 0 && (!at || Number(at.preco) !== v)) mud.push({ sku_base: b, preco: v, vigente_desde: new Date().toISOString().slice(0, 10), atualizado_por: D().me, atualizado_em: new Date().toISOString() });
+  });
+  if (!mud.length) { CTX.toast('Nada mudou'); return; }
+  if (!confirm('Salvar ' + mud.length + ' preço(s)? Vale a partir de hoje para os novos pedidos.')) return;
+  try { q(await CTX.sb.from('b2b_precos').upsert(mud)); CTX.toast(mud.length + ' preço(s) salvos ✓'); telaPrecos(); } catch (e) { CTX.toast(e.message, true); }
+}
+function telaCondicoes() {
+  var L = P.loja, c = L.condicoes || {}, cfg = P.cat.cfg;
+  var h = '<h2>Condições · ' + esc(L.conta.nome) + '</h2><p class="sub">Só o gestor altera. Fica registrado com o motivo.</p>' +
+    '<div class="pd-lbl">Condições de pagamento liberadas</div><div class="pd-chips">' + (cfg.condicoes || []).map(function (x) { var on = !c.condicoes || c.condicoes.indexOf(x) >= 0; return '<button class="pd-chip' + (on ? ' on' : '') + '" data-pdcc="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+    '<label class="pd-chip' + (c.prazo_1o_pedido ? ' on' : '') + '" style="display:block"><input type="checkbox" id="cP1" ' + (c.prazo_1o_pedido ? 'checked' : '') + '> Prazo já no 1º pedido</label><br>' +
+    '<label class="pd-chip' + (c.bloqueado ? ' on' : '') + '" style="display:block"><input type="checkbox" id="cBl" ' + (c.bloqueado ? 'checked' : '') + '> Só à vista (bloqueada para prazo)</label>' +
+    '<div class="pd-lbl">Limite de crédito (R$)</div><input class="pd-in" id="cLim" inputmode="decimal" value="' + (c.limite_credito != null ? c.limite_credito : '') + '" placeholder="vazio = sem limite">' +
+    '<div class="pd-lbl">Desconto máximo (%)</div><input class="pd-in" id="cDes" inputmode="decimal" value="' + (c.desconto_max != null ? c.desconto_max : '') + '" placeholder="vazio = ' + cfg.teto_desconto + '%">' +
+    '<div class="pd-lbl">Pedido mínimo (R$)</div><input class="pd-in" id="cMin" inputmode="decimal" value="' + (c.pedido_minimo != null ? c.pedido_minimo : '') + '" placeholder="vazio = sem mínimo">' +
+    '<div class="pd-lbl">Vale até</div><input class="pd-in" id="cVal" type="date" value="' + (c.validade || '') + '">' +
+    '<div class="pd-lbl">Motivo</div><input class="pd-in" id="cMot" value="' + esc(c.motivo || '') + '" placeholder="Ex.: loja indicada pelo Indião">' +
+    '<button class="pd-btn full" data-pd="salvarCond">Salvar condições</button><button class="pd-btn sec full" data-pd="voltarFicha">Voltar</button>';
+  P.condSel = c.condicoes ? c.condicoes.slice() : null;
+  P.tela = 'condicoes'; pintar(h);
+}
+async function salvarCond() {
+  var n = function (id) { var v = document.getElementById(id).value; return v === '' ? null : Number(String(v).replace(/\./g, '').replace(',', '.')); };
+  var todas = P.cat.cfg.condicoes || [], sel = P.condSel;
+  var row = { conta_id: P.loja.conta.id, condicoes: sel && sel.length !== todas.length ? sel : null, prazo_1o_pedido: document.getElementById('cP1').checked, bloqueado: document.getElementById('cBl').checked,
+    limite_credito: n('cLim'), desconto_max: n('cDes'), pedido_minimo: n('cMin'), validade: document.getElementById('cVal').value || null, motivo: document.getElementById('cMot').value || null, liberado_por: D().me, atualizado_em: new Date().toISOString() };
+  try { q(await CTX.sb.from('crm_condicoes_cliente').upsert(row)); P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: row.conta_id })); CTX.toast('Condições salvas ✓'); telaFicha(); } catch (e) { CTX.toast(e.message, true); }
+}
+
+/* ---------- eventos ---------- */
+function onClick(e) {
+  var t = e.target.closest('[data-pd],[data-pdf],[data-pdl],[data-pdp],[data-pdm],[data-pdg],[data-pdpag],[data-pdent],[data-pdo],[data-pdcc]');
+  if (!t || !(root() && (root().contains(t) || (document.getElementById('pdOv') || { contains: function () { return false; } }).contains(t)))) return;
+  var d = t.dataset;
+  if (d.pdf) { P.filtro = d.pdf; telaLista(); return; }
+  if (d.pdl) { escolherLoja(d.pdl); return; }
+  if (d.pdo) { abrirPedido(d.pdo); return; }
+  if (d.pdp) { if (P.tela === 'revisar') lerRevisar(); abrirMatriz(d.pdp); return; }
+  if (d.pdm) { setQtd(d.sku, (P.ped.itens[d.sku] || 0) + (d.pdm === '+' ? 1 : -1)); pintarMatriz(); return; }
+  if (d.pdg) { aplicarGrade(d.pdg); pintarMatriz(); return; }
+  if (d.pdpag) { lerRevisar(); P.ped.pagamento = d.pdpag; salvarLocal(); telaRevisar(); return; }
+  if (d.pdent) { lerRevisar(); P.ped.entrega = d.pdent; salvarLocal(); telaRevisar(); return; }
+  if (d.pdcc) { var todas = P.cat.cfg.condicoes || []; var s = P.condSel || todas.slice(); var i = s.indexOf(d.pdcc); if (i >= 0) s.splice(i, 1); else s.push(d.pdcc); P.condSel = s; t.classList.toggle('on'); return; }
+  switch (d.pd) {
+    case 'novo': P.ped = null; P.loja = null; P.busca = ''; telaLoja(); break;
+    case 'continuar': var r = lsGet(LS_RASC, null); if (r) { P.ped = r.ped; P.loja = r.loja; carregarCatalogo().then(telaProdutos); } break;
+    case 'voltarLista': fecharMatriz0(); telaLista(); break;
+    case 'trocarLoja': telaLoja(); break;
+    case 'comecar': if (!P.ped || P.ped.conta_id !== P.loja.conta.id) novoCarrinho(P.loja); telaProdutos(); break;
+    case 'repetir':
+      novoCarrinho(P.loja);
+      (P.loja.ultimo_pedido.itens || []).forEach(function (i) { setQtd(i.sku, i.qtd); });
+      salvarLocal(); CTX.toast('Último pedido copiado, ajustado ao estoque de hoje'); telaProdutos(); break;
+    case 'voltarFicha': telaFicha(); break;
+    case 'voltarProdutos': lerRevisar(); telaProdutos(); break;
+    case 'revisar': telaRevisar(); break;
+    case 'fecharMatriz': fecharMatriz(); break;
+    case 'rascunho': salvar('rascunho'); break;
+    case 'enviar': salvar('enviar'); break;
+    case 'compartilhar': compartilhar(false); break;
+    case 'baixarPdf': compartilhar(true); break;
+    case 'whatsTexto': whatsTexto(); break;
+    case 'liberar': CTX.sb.rpc('pedido_liberar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido liberado ✓'); abrirPedido(P.res.id); }).catch(function (x) { CTX.toast(x.message, true); }); break;
+    case 'cancelar': if (confirm('Cancelar o pedido Nº ' + P.res.numero + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
+    case 'editar': editarPedido(); break;
+    case 'precos': telaPrecos(); break;
+    case 'salvarPrecos': salvarPrecos(); break;
+    case 'condicoes': telaCondicoes(); break;
+    case 'salvarCond': salvarCond(); break;
+  }
+}
+function fecharMatriz0() { var o = document.getElementById('pdOv'); if (o) o.remove(); document.body.style.overflow = ''; }
+function onInput(e) {
+  var i = e.target; if (!i.dataset || !i.dataset.pdi) return;
+  setQtd(i.dataset.pdi, Number(i.value)); salvarLocal();
+}
+function onBlur(e) { if (e.target.dataset && e.target.dataset.pdi) pintarMatriz(); }
+
+/* ---------- entrada ---------- */
+export function initPedidos(ctx) {
+  CTX = ctx;
+  document.addEventListener('click', onClick);
+  document.addEventListener('input', onInput);
+  document.addEventListener('focusout', onBlur);
+  window.addEventListener('online', function () { enviarFila(); if (P.tela) reabrir(); });
+  window.addEventListener('offline', function () { if (P.tela && root()) reabrir(); });
+  enviarFila();
+  window.pdPrevia = function () { return P.res ? htmlPdf(P.res) : ''; };   // conferência visual do PDF (teste)
+}
+function reabrir() {
+  if (!root()) return;
+  if (P.tela === 'produtos') telaProdutos(); else if (P.tela === 'revisar') telaRevisar(); else if (P.tela === 'lista') telaLista();
+}
+export function abrirPedidos() {
+  if (!root()) return;
+  if (P.tela === 'produtos' && P.ped) return telaProdutos();
+  if (P.tela === 'revisar' && P.ped) return telaRevisar();
+  telaLista();
+}
+export function podePedidos(papel) { return ['gestor', 'vendas', 'representante'].indexOf(papel) >= 0; }

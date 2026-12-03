@@ -3,12 +3,15 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.0';
+var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
 var SUPABASE_URL = 'https://lnihrsdpogrtoqodbmtu.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_4IH9InQvatRxrUMX34yrZg_s8bzaEFS';
 var sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 
 var LOGADO = false;
+var PED_OK = false;
 // Dados do painel (mesmo formato do bootstrap antigo). Começa vazio até o login.
 var D = { me: '', admin: false, papel: '', today: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), status: [], pvStatus: [], sellers: [], origens: [], temps: [], motivos: [], ufs: [], fuTipos: [], leads: [], pv: [], prosp: null };
 
@@ -1210,17 +1213,18 @@ function nav() {
   var f = filaHoje(), pb = hasProsp(), sdr = D.papel === 'sdr';
   var hoje = ['hoje', 'Hoje', ICON.sun, f.fila.length];
   var baixo = sdr ? [hoje, ['prosp', 'Lojas', ICON.target, 0], ['placar', 'Placar', ICON.chart, 0]]
-    : [hoje, ['funil', 'Funil', ICON.cols, 0], ['clientes', 'Clientes', ICON.users, 0], ['mais', 'Mais', ICON.menu, 0]];
+    : [hoje, podePedidos(D.papel) ? ['pedidos', 'Pedidos', ICON_PED, 0] : ['funil', 'Funil', ICON.cols, 0], ['clientes', 'Clientes', ICON.users, 0], ['mais', 'Mais', ICON.menu, 0]];
   var topo = [hoje];
   if (!sdr) topo.push(['funil', 'Funil', ICON.cols, 0]);
   if (pb) topo.push(['prosp', sdr ? 'Lojas' : 'Prospecção', ICON.target, 0]);
   if (!sdr) topo.push(['clientes', 'Clientes', ICON.users, 0]);
+  if (podePedidos(D.papel)) topo.push(['pedidos', 'Pedidos', ICON_PED, 0]);
   if (podeRoteiro()) topo.push(['visitas', 'Visitas', ICON.pin, 0]);
   topo.push(['placar', 'Placar', ICON.chart, 0]);
   if (D.admin) topo.push(['painel', 'Painel', ICON.chart, 0]);
   var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
   if (ok.indexOf(S.tab) < 0) S.tab = 'hoje';
-  var naMais = ['visitas', 'painel', 'placar', 'prosp'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
+  var naMais = ['visitas', 'painel', 'placar', 'prosp', 'funil'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
   document.getElementById('tabsD').innerHTML = topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('');
   var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
   var bn = document.getElementById('bnav');
@@ -1238,9 +1242,10 @@ function render() {
   var v = document.getElementById('view');
   var focus = document.activeElement && document.activeElement.id === 'q';
   v.className = S.tab === 'funil' && window.innerWidth >= 760 ? 'wide' : '';
-  v.innerHTML = S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() :
+  v.innerHTML = S.tab === 'pedidos' ? '<div id="pedRoot"></div>' : S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() :
     S.tab === 'placar' ? viewPlacar() : S.tab === 'mais' ? viewMais() : viewHoje();
   if (S.tab === 'visitas') loadVisitas();
+  if (S.tab === 'pedidos') abrirPedidos();
   if (S.tab === 'painel' || S.tab === 'placar') carregarInteg();
   try { history.replaceState(null, '', location.search + '#' + S.tab); } catch (e) { /* sem histórico */ }
   if (focus) { var q = document.getElementById('q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
@@ -1473,14 +1478,18 @@ document.getElementById('sair').addEventListener('click', sair);
 
 function iniciar() {
   document.getElementById('view').innerHTML = '<div class="boot"><div>' + penaSvg() + '<p>Carregando o CRM…</p></div></div>';
-  Promise.all([call('crmReload'), carregarRotas().catch(function () { return []; }), carregarMetas()]).then(function (res) {
+  // v5.0: sem internet, abre com a última cópia guardada neste celular (vendedor em campo)
+  var boot = call('crmReload').then(function (nd) { try { localStorage.setItem('crm_boot_v1', JSON.stringify(nd)); } catch (e) { /* sem espaço */ } return nd; })
+    .catch(function (e) { var c = null; try { c = JSON.parse(localStorage.getItem('crm_boot_v1') || 'null'); } catch (x) { c = null; } if (c && !navigator.onLine) { setTimeout(function () { toast('Sem internet: mostrando a última cópia deste celular'); }, 800); return c; } throw e; });
+  Promise.all([boot, carregarRotas().catch(function () { return []; }), carregarMetas().catch(function () { return null; })]).then(function (res) {
     var nd = res[0];
     D = nd; indexLists(); LOGADO = true;
     S.vend = D.admin ? 'Todos' : D.me;
     document.getElementById('top').classList.remove('anon');
     document.getElementById('bnav').classList.remove('hidden');
     var h = location.hash.slice(1);
-    if (['hoje', 'funil', 'prosp', 'clientes', 'painel', 'visitas', 'placar', 'mais'].indexOf(h) >= 0) S.tab = h;
+    if (['hoje', 'funil', 'prosp', 'clientes', 'painel', 'visitas', 'placar', 'mais', 'pedidos'].indexOf(h) >= 0) S.tab = h;
+    if (!PED_OK) { PED_OK = true; initPedidos({ sb: sb, D: function () { return D; }, toast: toast, esc: esc }); }
     render();
   }).catch(function (e) {
     var m = (e && e.message) || '';
@@ -2428,6 +2437,7 @@ function viewPlacar() {
 /* ---------- Mais ---------- */
 function viewMais() {
   var it = [];
+  if (podePedidos(D.papel)) it.push(['data-tab="funil"', ICON.cols, 'Funil de leads', 'Leads do site e da prospecção por etapa']);
   if (podeRoteiro()) it.push(['data-tab="visitas"', ICON.pin, 'Visitas e roteiros', 'Lojas por rota, roteiro e prestação de contas']);
   if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
   it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);

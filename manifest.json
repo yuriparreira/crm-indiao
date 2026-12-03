@@ -1,1 +1,1 @@
-{ "name": "CRM Indião Store", "short_name": "CRM Indião", "start_url": "./", "display": "browser", "background_color": "#F8F7F9", "theme_color": "#261915", "lang": "pt-BR" }
+{"name": "CRM Indião Store", "short_name": "CRM Indião", "start_url": "./", "scope": "./", "display": "browser", "background_color": "#261915", "theme_color": "#261915", "lang": "pt-BR", "icons": [{"src": "icone-180.png", "sizes": "180x180", "type": "image/png"}, {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}
