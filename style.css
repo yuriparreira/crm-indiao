@@ -425,3 +425,21 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 .mtl{display:grid;grid-template-columns:90px 1fr 1fr;gap:10px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
 .mtl label{font-size:12px;color:var(--muted);display:grid;gap:4px}
 @media (max-width:520px){.mtl{grid-template-columns:1fr 1fr}.mtl b{grid-column:1/-1}}
+
+/* v5.4 (03/12/2026) · computador: menu em faixa lateral com ícones (como o Mercos); celular: menu de baixo, sem mudança */
+.tabs-d button svg{display:none}
+@media (min-width:960px){
+  .tabs-d{position:fixed;top:64px;left:0;bottom:0;width:216px;flex-direction:column;gap:2px;margin:0;padding:16px 10px;background:var(--card);border-right:1px solid var(--line);z-index:15;overflow-y:auto}
+  .tabs-d button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--muted2);font-family:var(--head);font-size:14px;letter-spacing:.08em;padding:11px 12px;border-radius:10px}
+  .tabs-d button svg{display:block;width:20px;height:20px;flex:none;color:var(--muted)}
+  .tabs-d button:hover{background:var(--gray-soft);color:var(--brown)}
+  .tabs-d button.on{background:var(--terra-soft);color:var(--brown)}
+  .tabs-d button.on svg{color:var(--terra)}
+  .tabs-d button.on:after{left:0;right:auto;top:9px;bottom:9px;width:3px;height:auto;border-radius:0 3px 3px 0}
+  .tabs-d .tl{flex:1}
+  .tabs-d .n{margin-left:auto;background:var(--terra);color:#fff;border-radius:999px;font-family:var(--body);font-size:11px;letter-spacing:0;padding:1px 8px}
+  .top:not(.anon) ~ main{margin-left:216px;margin-right:0;max-width:none;padding-left:28px;padding-right:28px}
+  .top:not(.anon) ~ main > *{max-width:1180px}
+  .pd-foot{left:216px}
+  .bar-top{max-width:none}
+}

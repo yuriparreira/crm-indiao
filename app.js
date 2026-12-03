@@ -4,6 +4,7 @@
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.3b';
+var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
 var SUPABASE_URL = 'https://lnihrsdpogrtoqodbmtu.supabase.co';
@@ -1220,11 +1221,12 @@ function nav() {
   if (!sdr) topo.push(['clientes', 'Clientes', ICON.users, 0]);
   if (podePedidos(D.papel)) topo.push(['pedidos', 'Pedidos', ICON_PED, 0]);
   topo.push(['placar', 'Placar', ICON.chart, 0]);
-  if (D.admin) topo.push(['painel', 'Painel', ICON.chart, 0]);
+  if (D.admin) topo.push(['painel', 'Painel', ICON_PAINEL, 0]);
   var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
   if (ok.indexOf(S.tab) < 0) S.tab = 'hoje';
   var naMais = ['visitas', 'painel', 'placar', 'prosp', 'funil'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
-  document.getElementById('tabsD').innerHTML = topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('');
+  // v5.4: no computador o menu é uma faixa lateral com ícone e nome (como o Mercos); no celular continua embaixo
+  document.getElementById('tabsD').innerHTML = topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" title="' + t[1] + '">' + t[2] + '<span class="tl">' + t[1] + '</span>' + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('');
   var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
   var bn = document.getElementById('bnav');
   bn.style.gridTemplateColumns = baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';

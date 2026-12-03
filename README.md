@@ -54,3 +54,6 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - Pedido aprovado e ainda fora do Tiny pode ser editado e cancelado.
 - **PDF** gerado com html2canvas + jsPDF (o html2pdf deslocava o conteúdo em telas largas).
 - **Aba Visitas fora do menu** (não usada). A atualização automática não redesenha mais a aba Pedidos.
+
+## v5.4 (03/12/2026) · menu lateral no computador
+- No computador (a partir de 960 px), o menu vira uma faixa lateral com ícone e nome, como no Mercos. No celular, o menu de baixo continua igual.
