@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.29';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.30';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -632,6 +632,11 @@ function meuMes(f) {
     var q = qualifMes(n);
     c1 = cel(f.feitos + '<small>/' + f.lim + '</small>', 'Toques hoje', bar(f.feitos, f.lim));
     c2 = cel(q + (m.qualifMes ? '<small>/' + m.qualifMes + '</small>' : ''), 'Qualificadas em ' + mesCurto(), bar(q, m.qualifMes));
+  } else if (veEquipe() && S.vend === 'Todos') {
+    // v5.30: gestor e supervisor em "Todos" veem a venda do mês da equipe (notas + pedidos que já contam como venda)
+    var ve = soma(D.pv, function (p) { return noMes(p, 'mesTotal'); });
+    c1 = cel(money(ve) || 'R$ 0', 'Vendido em ' + mesCurto() + ' · equipe', '');
+    c2 = cel(f.feitos + '<small>/' + f.lim + '</small>', 'Contatos hoje', bar(f.feitos, f.lim));
   } else {
     var v = vendidoMes(n);
     c1 = cel(money(v) || 'R$ 0', 'Vendido em ' + mesCurto() + (m.vendaMes ? ' · meta ' + money(m.vendaMes) : ' (Tiny)'), bar(v, m.vendaMes));
