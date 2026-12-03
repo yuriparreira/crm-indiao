@@ -190,10 +190,10 @@ async function telaLista() {
   var h = '<h2>Pedidos</h2>' + abasPedidos('app');
   var fila = lsGet('pd_fila_v1', []);
   if (fila.length) {
-    h += '<div class="pd-lbl">No celular · aguardando internet (' + fila.length + ')</div>';
+    h += '<div class="pd-lbl">No celular · ' + (fila.some(function (x) { return x._erro; }) ? 'aguardando internet ou correção' : 'aguardando internet') + ' (' + fila.length + ')</div>';
     h += fila.map(function (x) { var L = x._local || {}; var nome = L.loja || ((P.contas || lsGet('pd_contas_v1', []) || []).filter(function (c) { return c.id === x.conta_id; })[0] || {}).nome || 'Loja';
-      return '<button class="pd-card" data-pdq="' + esc(x.origem_local) + '"><div class="l1"><b>' + (x.acao === 'orcamento' ? 'Orçamento' : x.acao === 'rascunho' ? 'Rascunho' : 'Pedido') + ' · ' + esc(nome) + '</b><span class="pd-st pendente">Aguardando internet</span></div>' +
-        '<div class="l2">' + (L.pecas ? L.pecas + ' peças · <b>' + brl(L.total) + '</b>' : '') + (L.pagamento && L.pagamento !== '—' ? ' · ' + esc(L.pagamento) : '') + (L.criado_em ? ' · ' + br(L.criado_em) : '') + '</div></button>'; }).join('');
+      return '<button class="pd-card" data-pdq="' + esc(x.origem_local) + '"><div class="l1"><b>' + (x.acao === 'orcamento' ? 'Orçamento' : x.acao === 'rascunho' ? 'Rascunho' : 'Pedido') + ' · ' + esc(nome) + '</b>' + (x._erro ? '<span class="pd-st erro">Recusado</span>' : '<span class="pd-st pendente">Aguardando internet</span>') + '</div>' +
+        '<div class="l2">' + (L.pecas ? L.pecas + ' peças · <b>' + brl(L.total) + '</b>' : '') + (L.pagamento && L.pagamento !== '—' ? ' · ' + esc(L.pagamento) : '') + (L.criado_em ? ' · ' + br(L.criado_em) : '') + '</div>' + (x._erro ? '<div class="l2" style="color:var(--late)">' + esc(x._erro) + '</div>' : '') + '</button>'; }).join('');
   }
   if (r && r.ped && r.loja) h += '<div class="pd-warn">Você tem um pedido não enviado para <b>' + esc(r.loja.conta.nome) + '</b>. <button class="pd-btn sec" data-pd="continuar" style="margin-top:8px;width:100%">Continuar esse pedido</button></div>';
   h += '<div class="pd-chips">' +
@@ -639,16 +639,34 @@ function pedidoLocal(acao) {
     cidade: c.cidade || '', uf: c.uf || '', forma: ped.forma, prazo: ped.prazo, pagamento: textoPag(ped) || '—', entrega: ped.entrega, valor_frete: t.frete,
     desconto_pct: ped.desconto_pct || 0, desconto_valor: t.desc, subtotal: t.sub, total: t.total, pecas: t.pecas, vendedor: ped.vendedor || D().me, obs: ped.obs || '', itens: itens };
 }
-function telaPendente(loc, primeira) {
-  P.res = loc; P.tela = primeira ? 'fim' : 'ver';
-  var orc = loc.status === 'orcamento';
-  var h = (primeira ? passos(4) : '') + '<h2>' + (orc ? 'Orçamento' : 'Pedido') + ' salvo no celular</h2>' +
-    '<div class="pd-net"><b>Pendente de sincronização.</b> ' + esc(loc.loja) + ' · ' + loc.pecas + ' peças · ' + brl(loc.total) + '. ' +
-    'Ele sobe sozinho quando a internet voltar (com o app aberto) e aí ganha o número FV. Você já pode mandar o PDF ao lojista.</div>' +
-    '<div class="pd-tot"><div class="row"><span>Pagamento</span><b>' + esc(loc.pagamento) + '</b></div><div class="row"><span>Válido até</span><b>' + br(loc.validade) + '</b></div><div class="row big"><span>TOTAL</span><span>' + brl(loc.total) + '</span></div></div>' +
+function tirarDaFila(oid) { lsSet('pd_fila_v1', lsGet('pd_fila_v1', []).filter(function (x) { return x.origem_local !== oid; })); window.dispatchEvent(new Event('crm-fila')); }
+async function corrigirDaFila(it) {
+  if (!it) return;
+  await escolherLoja(it.conta_id);
+  if (!P.loja || !P.loja.conta) return;
+  // pedido novo (novo número local), com os mesmos itens e condições; sai da fila e volta para a revisão
+  P.ped = { id: null, origem_local: uid(), conta_id: it.conta_id, itens: {}, forma: it.forma || '', prazo: it.prazo || '', vendedor: it.vendedor || '', entrega: it.entrega || 'FOB',
+    valor_frete: Number(it.valor_frete) || 0, desconto_pct: Number(it.desconto_pct) || 0, obs: it.obs || '', obs_interna: it.obs_interna || '' };
+  (it.itens || []).forEach(function (x) { if (x.qtd > 0) P.ped.itens[x.sku] = x.qtd; });
+  tirarDaFila(it.origem_local); salvarLocal(); telaRevisar();
+}
+function resumoFila(it) {   // item antigo da fila, sem o retrato do pedido
+  var c = ((P.contas || lsGet('pd_contas_v1', []) || []).filter(function (x) { return x.id === it.conta_id; })[0]) || {};
+  var pecas = (it.itens || []).reduce(function (a, x) { return a + (Number(x.qtd) || 0); }, 0);
+  return { pendente: true, codigo: 'Nº provisório', status: it.acao === 'orcamento' ? 'orcamento' : 'pendente', loja: c.nome || 'Loja', pecas: pecas, total: 0, pagamento: it.pagamento || '—', validade: '', itens: [], semPdf: true };
+}
+function telaPendente(loc, primeira, item) {
+  P.res = loc; P.tela = primeira ? 'fim' : 'ver'; P.filaItem = item || null;
+  var orc = loc.status === 'orcamento', err = item && item._erro;
+  var h = (primeira ? passos(4) : '') + '<h2>' + (orc ? 'Orçamento' : 'Pedido') + (err ? ' recusado' : ' salvo no celular') + '</h2>' +
+    (err ? '<div class="pd-warn"><b>O sistema não aceitou este ' + (orc ? 'orçamento' : 'pedido') + ':</b><br>' + esc(err) + '<br>Corrija e envie de novo, ou descarte.</div>' +
+      '<button class="pd-btn full" data-pd="filaCorrigir">Corrigir e enviar de novo</button><button class="pd-btn sec full" data-pd="filaDescartar">Descartar</button>' : '') +
+    (err ? '' : '<div class="pd-net"><b>Pendente de sincronização.</b> ' + esc(loc.loja) + ' · ' + loc.pecas + ' peças' + (loc.total ? ' · ' + brl(loc.total) : '') + '. ' +
+    'Ele sobe sozinho quando a internet voltar (com o app aberto) e aí ganha o número FV.' + (loc.semPdf ? '' : ' Você já pode mandar o PDF ao lojista.') + '</div>') +
+    (loc.semPdf ? '' : '<div class="pd-tot"><div class="row"><span>Pagamento</span><b>' + esc(loc.pagamento) + '</b></div><div class="row"><span>Válido até</span><b>' + br(loc.validade) + '</b></div><div class="row big"><span>TOTAL</span><span>' + brl(loc.total) + '</span></div></div>' +
     '<button class="pd-btn wa full" data-pd="compartilhar">Mandar PDF no WhatsApp</button>' +
     '<button class="pd-btn sec full" data-pd="whatsTexto">Mandar só a mensagem</button>' +
-    '<button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>' +
+    '<button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>') +
     '<button class="pd-btn sec full" data-pd="voltarLista">Ver pedidos</button>';
   pintar(h);
 }
@@ -708,16 +726,25 @@ async function enviarFila() {
   }
   // 2) pedidos
   var fila = lsGet('pd_fila_v1', []); if (!fila.length) { window.dispatchEvent(new Event('crm-fila')); return; }
-  var resto = [], ok = 0;
+  var resto = [], ok = 0, jaFoi = 0, recusados = [];
   for (var i = 0; i < fila.length; i++) {
     if (troca[fila[i].conta_id]) fila[i].conta_id = troca[fila[i].conta_id];
     if (travadas[fila[i].conta_id]) { resto.push(fila[i]); continue; }   // a loja ainda não entrou: o pedido espera
-    try { var cp = Object.assign({}, fila[i]); delete cp._local; await CTX.sb.rpc('pedido_salvar', { p: cp }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
+    if (fila[i]._erro) { resto.push(fila[i]); continue; }                  // recusado: espera o vendedor corrigir ou descartar
+    try { var cp = Object.assign({}, fila[i]); delete cp._local; delete cp._erro; delete cp._erro_em; await CTX.sb.rpc('pedido_salvar', { p: cp }).then(q); ok++; }
+    catch (e) {
+      var m = String((e && e.message) || e || '');
+      // v5.26: o pedido já tinha subido antes (o celular não recebeu a confirmação) e depois mudou no sistema: sai da fila
+      if (/já está no Tiny e não pode ser alterado/i.test(m)) { jaFoi++; continue; }
+      if (erroRede(e)) { resto.push(fila[i]); continue; }
+      fila[i]._erro = m; fila[i]._erro_em = new Date().toISOString(); resto.push(fila[i]); recusados.push(m);
+    }
   }
   lsSet('pd_fila_v1', resto); window.dispatchEvent(new Event('crm-fila'));
   if (ok) CTX.toast(ok + ' pedido(s) salvos no celular foram enviados ✓');
-  if ((ok || okL) && P.tela === 'lista') { P.lista = null; telaLista(); }   // a lista já aberta mostra o que acabou de subir
-  if (resto.length) CTX.toast(resto.length + ' pedido(s) não foram aceitos. Abra Pedidos para ver.', true);
+  if (jaFoi) CTX.toast(jaFoi + (jaFoi > 1 ? ' pedidos já tinham sido enviados antes e saíram' : ' pedido já tinha sido enviado antes e saiu') + ' da fila do celular.');
+  if ((ok || okL || jaFoi) && P.tela === 'lista') { P.lista = null; telaLista(); }   // a lista já aberta mostra o que acabou de subir
+  if (recusados.length) CTX.toast(recusados.length + ' pedido(s) recusado(s): ' + recusados[0] + '. Abra Pedidos para corrigir ou descartar.', true);
 }
 function textoWhats(p) {
   return 'Olá! Aqui é da Indião Store. Segue o ' + (p.status === 'orcamento' ? 'orçamento ' : 'pedido ') + (p.pendente ? '' : cod(p) + ' ') + 'da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
@@ -1135,7 +1162,7 @@ function onClick(e) {
   if (d.pdfs) { P.fSit = d.pdfs; pintarVendas(); return; }
   if (d.pdl) { escolherLoja(d.pdl); return; }
   if (d.pdo) { abrirPedido(d.pdo); return; }
-  if (d.pdq) { var it = lsGet('pd_fila_v1', []).filter(function (x) { return x.origem_local === d.pdq; })[0]; if (it && it._local) telaPendente(it._local, false); else if (it) CTX.toast('Guardado no celular: sobe quando a internet voltar.'); else telaLista(); return; }
+  if (d.pdq) { var it = lsGet('pd_fila_v1', []).filter(function (x) { return x.origem_local === d.pdq; })[0]; if (it) telaPendente(it._local || resumoFila(it), false, it); else telaLista(); return; }
   if (d.pdp) { if (P.tela === 'revisar') lerRevisar(); abrirMatriz(d.pdp); return; }
   if (d.pdm) { setQtd(d.sku, (P.ped.itens[d.sku] || 0) + (d.pdm === '+' ? 1 : -1)); pintarMatriz(); return; }
   if (d.pdg) { aplicarGrade(d.pdg); pintarMatriz(); return; }
@@ -1171,6 +1198,8 @@ function onClick(e) {
     case 'whatsTexto': whatsTexto(); break;
     case 'liberar': CTX.sb.rpc('pedido_liberar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido liberado ✓ Indo para o Tiny…'); return CTX.sb.functions ? CTX.sb.functions.invoke('pedido-tiny', { body: { pedido_id: P.res.id } }).catch(function () { return null; }) : null; }).then(function () { abrirPedido(P.res.id); }).catch(function (x) { CTX.toast(x.message, true); }); break;
     case 'cancelar': if (confirm('Cancelar o pedido ' + cod(P.res) + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
+    case 'filaDescartar': if (P.filaItem && confirm('Descartar este pedido guardado no celular? Ele não vai para o sistema.')) { tirarDaFila(P.filaItem.origem_local); CTX.toast('Descartado'); telaLista(); } break;
+    case 'filaCorrigir': corrigirDaFila(P.filaItem); break;
     case 'editar': editarPedido(); break;
     case 'converter': editarPedido(); break;
     case 'precos': telaPrecos(); break;

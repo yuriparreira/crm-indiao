@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.25';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.26';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1559,6 +1559,8 @@ function faixaOffline() {
     return;
   }
   bar.hidden = true;
+  var rec = 0; try { rec = (JSON.parse(localStorage.getItem('pd_fila_v1') || '[]') || []).filter(function (x) { return x._erro; }).length; } catch (e) { rec = 0; }
+  if (rec) { chip.className = 'net off'; chip.innerHTML = '⚠ ' + rec + (rec > 1 ? ' recusados' : ' recusado'); chip.title = 'Pedido guardado no celular que o sistema não aceitou: abra Pedidos para corrigir ou descartar'; chip.hidden = false; return; }
   if (fila) { chip.className = 'net up'; chip.innerHTML = ICON_SETA_UP + fila + ' na fila'; chip.title = 'Pedidos guardados no celular, saindo para o CRM'; chip.hidden = false; return; }
   if (Date.now() - NET_VOLTOU < 4000) { chip.className = 'net ok'; chip.innerHTML = ICON_OK + 'Conectado'; chip.hidden = false; setTimeout(faixaOffline, 4100); return; }
   chip.hidden = true;
