@@ -473,3 +473,9 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
   .who .icbtn[data-act="busca"]:hover{background:rgba(248,247,249,.14);color:var(--off)}
   .who .icbtn .bl{display:inline;font-size:14px}
 }
+
+/* v5.12 (03/12/2026) · botão de voltar no topo (no iPhone instalado não há o voltar do navegador) */
+.pd-back,.back-mais{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--terra-d);font-weight:700;font-size:15px;padding:8px 10px 8px 0;min-height:44px;margin:-6px 0 2px;cursor:pointer}
+.pd-back span,.back-mais span{font-size:26px;line-height:1;margin-top:-3px}
+.back-mais{display:inline-flex}
+@media (min-width:960px){.back-mais{display:none}}

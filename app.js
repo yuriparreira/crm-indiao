@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.11';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.12';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1255,6 +1255,7 @@ function nav() {
       (D.admin ? '<label class="sd-ver">Ver a carteira de<select id="vend2"><option>Todos</option>' + D.sellers.map(function (x) { return '<option' + (S.vend === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="sd-row"><button class="sd-mini" data-act="refreshD">' + ICON_REF + 'Atualizar</button><button class="sd-mini" data-act="sairApp">Sair</button></div></div>';
   var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
+  S._baixo = baixo.map(function (t) { return t[0]; });
   var bn = document.getElementById('bnav');
   bn.style.gridTemplateColumns = baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';
   bn.classList.remove('six');
@@ -1273,6 +1274,8 @@ function render() {
   v.className = S.tab === 'funil' && window.innerWidth >= 760 ? 'wide' : '';
   v.innerHTML = S.tab === 'pedidos' ? '<div id="pedRoot"></div>' : S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() :
     S.tab === 'placar' ? viewPlacar() : S.tab === 'mais' ? viewMais() : viewHoje();
+  // v5.12: no celular, telas abertas pelo menu Mais ganham "‹ Mais" no topo (no iPhone instalado não há o voltar do navegador)
+  if (['funil', 'prosp', 'placar', 'painel', 'visitas'].indexOf(S.tab) >= 0 && (S._baixo || []).indexOf(S.tab) < 0) v.insertAdjacentHTML('afterbegin', '<button class="back-mais" data-tab="mais"><span aria-hidden="true">‹</span> Mais</button>');
   if (S.tab === 'visitas') loadVisitas();
   if (S.tab === 'pedidos') { abrirPedidos(S.pedNovo); S.pedNovo = false; }
   if (S.tab === 'painel' || S.tab === 'placar') carregarInteg();

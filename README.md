@@ -84,3 +84,8 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - Portal: os 29 clientes com e-mail ganharam acesso (sem convite). Daqui em diante, todo cliente (pós-venda) com e-mail ganha acesso automático, e o cliente que ganhar e-mail depois também.
 - Tiny: contato novo vai com razão social, fantasia, IE, endereço, número, bairro, CEP, e-mail, telefone e vendedor (pedido-tiny v1.4).
 - SQL: `sql/crm_v5_11_clientes_portal.sql`.
+
+## v5.12 (03/12/2026) · PDF no iPhone, botões de voltar e loja nova na aba Pedidos (Yuri)
+- PDF (tabela e pedido) no iPhone: as fotos viram arquivo local antes de desenhar (o Safari bloqueava o PDF quando a foto já tinha aparecido no app), escala menor no iPhone e, quando o PDF fica pronto, abre o aviso "PDF pronto" com "Compartilhar" e "Abrir o PDF" (o iPhone só deixa compartilhar logo depois de um toque). Trava contra dois toques seguidos.
+- "‹ Voltar" no topo de cada tela do app de pedido (Pedidos, Lojas, Loja, Produtos, Vendas…) e "‹ Mais" nas telas abertas pelo menu Mais no celular.
+- "+ Cadastrar loja nova" também na lista da aba Pedidos. Confere se já existe: pelo CNPJ (no app e no banco) e por nome parecido ("Já existe?" com as lojas parecidas para abrir).
