@@ -1,0 +1,7 @@
+-- CRM v5.28 · 03/12/2026 · Comercial · APLICADO (migrações crm_v5_28_carteira_regra, crm_v5_28_carteira_aplicar, crm_v5_28_pv_obj_fixo), decisão do Yuri
+-- Dono da carteira (pos_venda.vendedor) = vendedor do cadastro do cliente no Tiny (contas.vendedor_tiny_cadastro, lido pela tiny-consulta
+-- v1.8 "sync_carteira", diária 07:15 seg-sáb, job tiny-carteira-diario); sem ele (ou se ele não tem perfil no CRM), quem fez a última
+-- venda (nota válida) e tem perfil no CRM. Se nenhum dos dois tem perfil, mantém o dono atual.
+-- O gestor pode definir à mão (crm_carteira_definir; pos_venda.vendedor_fixo = true) e a regra não mexe mais; vazio volta para a regra.
+-- Funções: crm_carteira_dono, crm_carteira_recalc, crm_carteira_recalc_todas; gatilhos pv_vendedor_fixo e perfil_carteira (recalcula tudo);
+-- crm_tiny_ingest recalcula a loja a cada nota nova. Aplicado em 03/12: 2 lojas passaram para o Lucas; 1 loja fixada com o Pedro.

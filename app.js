@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.27';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.28';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -455,6 +455,12 @@ function leadCard(l, compact, stale) {
 function veEquipe() { return !!(D.admin || D.sup); }
 function donoTag(p) { return veEquipe() && p.vend && !mesmoNome(p.vend, D.me) ? '<span class="pill dono" title="Carteira de ' + esc(p.vend) + '">' + ICON_DONO + esc(first(p.vend)) + '</span>' : ''; }
 var ICON_DONO = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+// v5.28: gestor troca o dono da carteira (fica fixo) ou volta para a regra automática (cadastro do Tiny, senão a última venda)
+function donoSel(p) {
+  return '<div class="dono-box">' + ICON_DONO + ' Carteira de <select class="dono-sel" data-donopv="' + esc(p.conta) + '"><option value=""' + (p.vendFixo ? '' : ' selected') + '>' + (p.vendFixo ? 'Voltar para a regra automática' : esc(p.vend || '—') + ' (automático)') + '</option>' +
+    D.sellers.map(function (s) { return '<option value="' + esc(s) + '"' + (p.vendFixo && mesmoNome(s, p.vend) ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
+    '<small>' + (p.vendFixo ? 'definido pelo gestor' : 'cadastro do Tiny ou última venda') + '</small></div>';
+}
 function pvCard(p) {
   var a = pvAlert(p), ds = semCompra(p);
   var wa = waLead(p.whats, p.contato, p.vend);
@@ -1146,7 +1152,7 @@ function renderPV() {
   var p = getPV(F.id);
   var ds = semCompra(p), ticket = p.nPed ? p.total / p.nPed : '';
   var h = head(p.cliente, [p.contato, p.cidade].filter(Boolean).join(' · ')) +
-    '<div class="pb">' + (veEquipe() ? '<div class="dono-box">' + ICON_DONO + ' Carteira de <b>' + (mesmoNome(p.vend, D.me) ? 'você' : esc(p.vend || 'ninguém')) + '</b></div>' : '') + (F.visTopo ? visBlock() : '') + contactRow(p.whats, p.contato, '', waLead(p.whats, p.contato, p.vend), igFind(p.insta, p.cliente, String(p.cidade || '').split('/')[0]), mapUrl(p.cliente, p.cidade, '')) +
+    '<div class="pb">' + (D.admin ? donoSel(p) : veEquipe() ? '<div class="dono-box">' + ICON_DONO + ' Carteira de <b>' + (mesmoNome(p.vend, D.me) ? 'você' : esc(p.vend || 'ninguém')) + '</b></div>' : '') + (F.visTopo ? visBlock() : '') + contactRow(p.whats, p.contato, '', waLead(p.whats, p.contato, p.vend), igFind(p.insta, p.cliente, String(p.cidade || '').split('/')[0]), mapUrl(p.cliente, p.cidade, '')) +
     '<div class="mx"><div><b>' + (p.nPed || 0) + '</b><span>Pedidos</span></div><div><b>' + (p.total ? money(p.total) : '—') + '</b><span>Total comprado</span></div>' +
     '<div><b>' + (ticket ? money(ticket) : '—') + '</b><span>Ticket médio</span></div><div><b>' + (ds != null ? ds + ' dias' : '—') + '</b><span>Sem comprar</span></div></div>' +
     pvShareNote(p) +
@@ -1368,6 +1374,16 @@ document.addEventListener('click', function (e) {
     case 'playbook': openPlaybook(); break;
     case 'copy': copyTxt(PB_TXT[+d.i] || ''); break;
   }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (!(t.dataset && t.dataset.donopv)) return;
+  sb.rpc('crm_carteira_definir', { p_conta: t.dataset.donopv, p_vendedor: t.value }).then(function (r) {
+    if (r.error) { toast(traduzErro(r.error.message), true); return; }
+    D.pv.forEach(function (x) { if (x.conta === t.dataset.donopv) { x.vend = r.data.vendedor; x.vendFixo = r.data.fixo; } });
+    toast(r.data.fixo ? 'Carteira de ' + r.data.vendedor + ' (definido pelo gestor) ✓' : 'Regra automática: carteira de ' + r.data.vendedor + ' ✓');
+    if (S.sheet && S.sheet.type === 'pv') renderPV(); else render();
+  });
 });
 document.addEventListener('change', function (e) {
   if (e.target.id === 'vend' || e.target.id === 'vend2') { S.vend = e.target.value; render(); }
