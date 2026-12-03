@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.28';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.29';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1247,6 +1247,7 @@ function nav() {
   if (pb) topo.push(['prosp', sdr ? 'Lojas' : 'Prospecção', ICON.target, 0]);
   if (!sdr) topo.push(['clientes', 'Clientes', ICON.users, 0]);
   if (podePedidos(D.papel)) topo.push(['pedidos', 'Pedidos', ICON_PED, 0]);
+  if (!sdr) topo.push(['visitas', 'Visitas', ICON.pin, 0]); // v5.29: visitas de volta ao menu, simplificadas por dia
   topo.push(['placar', 'Placar', ICON.chart, 0]);
   if (D.admin) topo.push(['painel', 'Painel', ICON_PAINEL, 0]);
   var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
@@ -1377,6 +1378,7 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('change', function (e) {
   var t = e.target;
+  if (t.dataset && t.dataset.vdiasel) { setDia(t.dataset.vdiasel, Number(t.value), t); return; }
   if (!(t.dataset && t.dataset.donopv)) return;
   sb.rpc('crm_carteira_definir', { p_conta: t.dataset.donopv, p_vendedor: t.value }).then(function (r) {
     if (r.error) { toast(traduzErro(r.error.message), true); return; }
@@ -1766,7 +1768,7 @@ function openConta(id) {
 
 /* ---------- aba Visitas: percurso por dia, lojas da rota, roteiro e prestação de contas ---------- */
 function viewVisitas() {
-  return '<h1>Visitas</h1><div class="date">Escolha a rota, marque o dia de cada loja e monte o roteiro</div><div id="visRoot"><div class="boot"><div>' + penaSvg() + '<p>Carregando a rota…</p></div></div></div>';
+  return '<h1>Visitas</h1><div class="date">Escolha a rota e siga o dia: as lojas já estão na ordem do trajeto</div><div id="visRoot"><div class="boot"><div>' + penaSvg() + '<p>Carregando a rota…</p></div></div></div>';
 }
 // km de cada dia do plano: rotas com base (saída = chegada) voltam para a base todo dia; as outras seguem de onde pararam
 function kmDias(rota, paradas) {
@@ -1824,20 +1826,56 @@ async function loadVisitas() {
     if (filtro === 'quentes') lista = lista.filter(function (c) { var s = statusLoja(c); return s === 'lead' || s === 'cliente'; });
     S.vcache = { lista: lista, mv: mv, paradas: paradas, rota: info };
     var pode = podeRoteiro();
-    var h = '<div class="seg">' + rotasVisita().map(function (x) { return '<button data-vrota="' + esc(x.codigo) + '" class="' + (x.codigo === rota ? 'on' : '') + '" title="' + esc(x.nome) + '">' + esc(x.codigo) + '</button>'; }).join('') +
+    // v5.29: tela simples. Rotas em faixa; um cartão por dia com as lojas na ordem do trajeto; editar fica recolhido
+    var h = '<div class="seg vrotas">' + rotasVisita().map(function (x) { return '<button data-vrota="' + esc(x.codigo) + '" class="' + (x.codigo === rota ? 'on' : '') + '" title="' + esc(x.nome) + '">' + esc(x.codigo) + '</button>'; }).join('') +
       '<button data-vrota="A planejar" class="' + (rota === 'A planejar' ? 'on' : '') + '">A planejar</button>' +
-      (pode ? '<button data-act="rotaNova">＋ Nova rota</button>' : '') + '</div>' +
-      '<div class="seg seg-p">' + [['ativas', 'Prospecção, leads e clientes'], ['agendadas', 'Com visita'], ['quentes', 'Leads e clientes'], ['todas', 'Todas']]
-        .map(function (o) { return '<button data-vfiltro="' + o[0] + '" class="' + (o[0] === filtro ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>';
-    if (rota !== 'A planejar') h += resumoRota(info, paradas, lojas, pode);
-    else h += '<p class="hint" style="color:var(--muted);font-size:13px;margin:0 0 12px">Lojas ativas fora das rotas: em SP, nas cidades vizinhas de outros estados ou marcadas na ficha. ' + (pode ? 'Use “Incluir em” para colocar a loja numa rota.' : 'O gestor e o Pedro incluem essas lojas nas rotas.') + '</p>';
-    h += agendaHtml(rota, lista, mv, pode, paradas);
-    if (pode && rota !== 'A planejar' && lista.length) h += '<div class="vfixa"><span id="vConta"></span><button class="btn primary" data-act="montar" id="btnMontar">Montar roteiro</button></div>';
+      (pode ? '<button data-act="rotaNova">＋ Nova rota</button>' : '') + '</div>';
+    if (rota === 'A planejar') {
+      h += '<p class="hint" style="color:var(--muted);font-size:13px;margin:0 0 12px">Lojas ativas fora das rotas. ' + (pode ? 'Use “Incluir em” para colocar a loja numa rota.' : 'O gestor e o Pedro incluem essas lojas nas rotas.') + '</p>' + agendaHtml(rota, lista, mv, pode, paradas);
+    } else h += diasVisitaHtml(info, lista, mv, pode, paradas);
     h += '<details class="rots"><summary>🗂️ Roteiros salvos e prestação de contas</summary><div id="vRots"><p class="note">Carregando…</p></div></details>';
     root.innerHTML = h;
-    atualizaConta();
     loadRoteiros();
   } catch (e) { toast(e.message, true); }
+}
+// v5.29: dia efetivo da loja = o que o vendedor escolheu; senão o do plano da rota
+function diaLoja(c, mv) { var v = mv[c.id]; return (v && v.dia) || c.dia || 0; }
+function linhaVisita(c, v, n, pode, nDias) {
+  var st = c.lead && c.lead.tipo === 'Aberto' ? pill(c.lead.status) : c.prosp ? pill(c.prosp.status, XST) : c.cliente ? pill('Cliente', PST) : '';
+  var wa = waUrl(c.whatsapp || c.telefone, ''), mapa = mapUrl(c.nome + (c.endereco ? ' ' + c.endereco : ''), c.cidade, c.uf);
+  var feita = v && v.situacao === 'realizada';
+  var sel = '';
+  if (pode && S.vedit) {
+    sel = '<select class="fld vdsel" data-vdiasel="' + esc(c.id) + '"><option value="0">Sem dia</option>';
+    for (var d = 1; d <= nDias; d++) sel += '<option value="' + d + '"' + (diaLoja(c, S.vcache.mv) === d ? ' selected' : '') + '>Dia ' + d + '</option>';
+    sel += '</select>';
+  }
+  return '<div class="vlin' + (feita ? ' feita' : '') + '" data-vconta="' + esc(c.id) + '"><span class="vn">' + (feita ? '✓' : n) + '</span>' +
+    '<div class="vlt"><div class="vltn"><b>' + esc(c.nome) + '</b>' + st + '</div><small>' + esc(c.cidade || '') + (c.endereco ? ' · ' + esc(c.endereco) : '') + (v && v.hora ? ' · ' + esc(v.hora) : '') + '</small></div>' +
+    '<div class="vacts">' + sel + (wa ? '<a class="vico w" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + ICON.chat + '</a>' : '') +
+    (mapa ? '<a class="vico" href="' + esc(mapa) + '" target="_blank" rel="noopener" aria-label="Mapa">' + ICON.pin + '</a>' : '') + '</div></div>';
+}
+function diasVisitaHtml(info, lista, mv, pode, paradas) {
+  var km = kmDias(info, paradas), grupos = {}, sem = [];
+  lista.forEach(function (c) { var d = diaLoja(c, mv); if (d) (grupos[d] = grupos[d] || []).push(c); else sem.push(c); });
+  var dias = Object.keys(grupos).map(Number).sort(function (a, b) { return a - b; });
+  var nDias = Math.max(dias.length ? dias[dias.length - 1] : 0, 1) + 1;
+  var h = '<div class="vresumo"><b>' + esc(info.codigo + ' · ' + info.nome) + '</b><span>' + dias.length + (dias.length === 1 ? ' dia' : ' dias') + ' · ' + lista.length + (lista.length === 1 ? ' loja' : ' lojas') + ' · saída ' + esc(info.partida || '—') + (mesmaBase(info) ? ' (volta no mesmo dia)' : ' → ' + esc(info.chegada || '—')) + '</span>' +
+    (pode ? '<button class="chip" data-act="vEditar">' + (S.vedit ? '✓ Concluir' : '✏️ Mudar lojas de dia') + '</button>' : '') + '</div>';
+  if (!dias.length && !sem.length) return h + '<div class="empty">' + penaSvg() + '<p>Rota sem lojas ainda.</p></div>';
+  dias.forEach(function (d) {
+    var ls = grupos[d].slice().sort(function (a, b) { return (a.pordem || 99) - (b.pordem || 99) || String(a.cidade).localeCompare(String(b.cidade)) || String(a.nome).localeCompare(String(b.nome)); });
+    var cids = []; ls.forEach(function (c) { if (c.cidade && cids.indexOf(c.cidade) < 0) cids.push(c.cidade); });
+    var feitas = ls.filter(function (c) { return mv[c.id] && mv[c.id].situacao === 'realizada'; }).length;
+    var mapa = mapsTrechos(ls, info);
+    h += '<div class="vdia"><div class="vdia-h"><div><b>Dia ' + d + '</b><span>' + esc(cids.join(' · ')) + '</span></div><small>' + ls.length + (ls.length === 1 ? ' loja' : ' lojas') + (km[d] ? ' · ~' + km[d] + ' km' : '') + (feitas ? ' · ' + feitas + ' visitadas' : '') + '</small></div>' +
+      '<div class="vdia-acts">' + mapa.map(function (u, k) { return '<a class="btn" href="' + esc(u) + '" target="_blank" rel="noopener">🗺️ ' + (mapa.length > 1 ? 'Trecho ' + (k + 1) : 'Rota no Maps') + '</a>'; }).join('') +
+      (pode ? '<button class="btn" data-mdia="' + d + '">🧾 Montar roteiro</button>' : '') + '</div>' +
+      ls.map(function (c, i) { return linhaVisita(c, mv[c.id], i + 1, pode, nDias); }).join('') + '</div>';
+  });
+  if (sem.length) h += '<details class="vsem"><summary>Lojas da rota sem dia (' + sem.length + ')</summary>' + sem.map(function (c, i) { return linhaVisita(c, mv[c.id], '·', pode, nDias); }).join('') + '</details>';
+  if (pode) h += '<details class="vedit"><summary>⚙️ Editar a rota (cidades, saída e chegada)</summary>' + editarPercursoHtml(info, paradas, lista) + '</details>';
+  return h;
 }
 // plano da rota em poucas linhas; a edição fica recolhida
 function resumoRota(info, paradas, lojas, pode) {
@@ -1977,7 +2015,7 @@ function loadRoteiros() {
 // links do Google Maps: da saída da rota até a chegada, em trechos de até 10 pontos
 function mapsTrechos(contas, rota) {
   var ini = rota && rota.partida ? rota.partida : BASE.nome, fim = rota && rota.chegada ? rota.chegada : ini;
-  var pts = contas.map(function (c) { return [c.endereco, c.cidade, c.uf].filter(Boolean).join(', ') || c.nome; });
+  var pts = contas.map(function (c) { return c.lat && c.lng ? c.lat + ',' + c.lng : ([c.endereco, c.cidade, c.uf].filter(Boolean).join(', ') || c.nome); });   // v5.29: coordenada da loja quando houver
   var todos = [ini].concat(pts, [fim]), out = [];
   for (var k = 0; k < todos.length - 1; k += 9) out.push('https://www.google.com/maps/dir/' + todos.slice(k, k + 10).map(encodeURIComponent).join('/'));
   return out;
@@ -2044,7 +2082,7 @@ async function montarRoteiro() {
       (cheios.length ? '<p class="note aviso3">⚠️ ' + cheios.map(function (d) { return 'Dia ' + d + ' com ' + Object.keys(porDia[d]).length + ' cidades'; }).join(' · ') + ' (o combinado é até 3; ok se a demanda pedir).</p>' : '') +
       (ordem.some(function (c) { return c._dia === 98; }) ? '<p class="note">Lojas sem dia escolhido vão no fim. Escolha o dia no cartão da loja para encaixá-las.</p>' : '') +
       '<div class="links">' + mapsTrechos(ordem, info).map(function (u, k) { return '<a target="_blank" rel="noopener" href="' + esc(u) + '">🗺️ Trecho ' + (k + 1) + ' no Google Maps</a>'; }).join('') + '</div>' +
-      '<div class="pc">' + ordem.map(function (c, k) { return '<div class="parada"><div class="n">' + (k + 1) + '</div><div><b>' + esc(c.nome) + '</b><small>' + (c._dia < 98 ? 'Dia ' + c._dia + ' · ' : 'Sem dia · ') + esc(c.endereco || '') + ' · ' + esc(c.cidade || '') + '</small></div>' +
+      '<div class="pc">' + ordem.map(function (c, k) { return '<div class="parada"><div class="n">' + (k + 1) + '</div><div><b>' + esc(c.nome) + '</b><small>' + (c._dia < 98 ? 'Dia ' + c._dia + ' · ' : 'Sem dia · ') + esc([c.endereco, c.cidade].filter(Boolean).join(' · ')) + '</small></div>' +
         (waUrl(c.whatsapp || c.telefone, '') ? '<a class="go" target="_blank" rel="noopener" href="' + esc(waUrl(c.whatsapp || c.telefone, '')) + '">' + ICON.chat + '</a>' : '<span></span>') + '</div>'; }).join('') + '</div>' +
       '<div class="lbl">Dados do roteiro</div><div class="fgrid"><div class="full"><label>Nome</label><input class="fld" id="rt-nome" value="' + esc(info.codigo + ' · ' + br(D.today)) + '"></div>' +
       '<div><label>Saída</label><input class="fld" type="date" id="rt-ini"></div><div><label>Volta</label><input class="fld" type="date" id="rt-fim"></div>' +
@@ -2559,6 +2597,7 @@ function viewMais() {
   if (podePedidos(D.papel) && D.papel !== 'sdr') it.push(['data-act="new"', ICON_PLUS, 'Novo lead', 'Lojista que chegou por fora do site']);
   if (podePedidos(D.papel)) it.push(['data-tab="funil"', ICON.cols, 'Funil de leads', 'Leads do site e da prospecção por etapa']);
   if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
+  if (D.papel !== 'sdr') it.push(['data-tab="visitas"', ICON.pin, 'Visitas', 'Dias de visita por rota, na ordem do trajeto']);
   it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);
   if (D.admin) it.push(['data-tab="painel"', ICON.users, 'Painel do gestor', 'Equipe, funil, origens, perdas, acessos e exportações']);
   it.push(['data-act="playbook"', ICON.chat, 'Playbook e roteiros', 'Mensagens de cada etapa, prontas para copiar']);
@@ -2655,12 +2694,17 @@ document.addEventListener('click', function (e) {
   if (t.matches && t.matches('.ck')) return; // marcar loja no roteiro não abre a ficha
   var vc = t.closest && t.closest('[data-vconta]');
   if (vc && !t.closest('a, select, option, input, button, .chip')) { S.focoVis = true; openConta(vc.dataset.vconta); return; }
-  var el = t.closest && t.closest('[data-act],[data-abre],[data-visedit],[data-prest],[data-apagadesp],[data-comp],[data-pok],[data-pdel],[data-pconta],[data-vrota],[data-vfiltro],[data-vdia],[data-marca]');
+  var el = t.closest && t.closest('[data-act],[data-abre],[data-visedit],[data-prest],[data-apagadesp],[data-comp],[data-pok],[data-pdel],[data-pconta],[data-vrota],[data-vfiltro],[data-vdia],[data-marca],[data-mdia]');
   if (!el) return;
   var d = el.dataset;
   if (d.abre) { var p = d.abre.split(':'); closeSheet(); if (p[0] === 'prosp') openX(p[1]); else if (p[0] === 'cliente') openPV(p[1]); else openLead(p[1]); return; }
   if (d.vrota) { S.rota = d.vrota; S.vmarc = {}; loadVisitas(); return; }
   if (d.vfiltro) { S.vfiltro = d.vfiltro; loadVisitas(); return; }
+  if (d.mdia) {   // v5.29: monta o roteiro (prestação de contas) com as lojas daquele dia
+    var dn = Number(d.mdia), vcx = S.vcache; S.vmarc = {};
+    vcx.lista.forEach(function (c) { S.vmarc[c.id] = diaLoja(c, vcx.mv) === dn; });
+    document.querySelectorAll('#btnMontar').forEach(function (b) { b.removeAttribute('id'); }); el.id = 'btnMontar'; montarRoteiro(); return;
+  }
   if (d.vdia) { var pv = d.vdia.split('|'); setDia(pv[0], Number(pv[1]), el); return; }
   if (d.marca) {
     var on = !marcada(d.marca, (S.vcache.mv || {})[d.marca]); S.vmarc = S.vmarc || {}; S.vmarc[d.marca] = on;
@@ -2688,6 +2732,7 @@ document.addEventListener('click', function (e) {
     case 'saveNewX': saveNewX(false); break;
     case 'forceNewX': saveNewX(true); break;
     case 'montar': montarRoteiro(); break;
+    case 'vEditar': S.vedit = !S.vedit; loadVisitas(); break;
     case 'paradaCidade': incluirCidade(); break;
     case 'rotaEditar': salvarRota(); break;
     case 'rotaNova': abrirNovaRota(); break;

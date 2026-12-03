@@ -516,3 +516,27 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 /* v5.28 troca do dono da carteira (gestor) */
 .dono-box .dono-sel{flex:1;min-width:0;border:1px solid #D5DCE8;background:#fff;color:#2D3E63;border-radius:8px;padding:6px 8px;font-weight:700;font-size:14px}
 .dono-box{flex-wrap:wrap}.dono-box small{width:100%;color:#5b6b8c;font-size:12px}
+
+/* v5.29 aba Visitas simples: um cartão por dia, lojas na ordem do trajeto */
+.vrotas{flex-wrap:wrap}
+.vresumo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 12px}
+.vresumo b{font-family:var(--head);font-size:17px;letter-spacing:.02em;color:var(--brown)}
+.vresumo span{color:var(--muted);font-size:13px;flex:1;min-width:200px}
+.vdia{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 14px;overflow:hidden}
+.vdia-h{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:12px 14px;background:var(--brown);color:var(--off)}
+.vdia-h b{font-family:var(--head);font-size:18px;letter-spacing:.03em;margin-right:8px}.vdia-h span{font-size:13px;color:#E6D9D2}
+.vdia-h small{font-size:12px;color:#D9C6BC;white-space:nowrap}
+.vdia-acts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.vdia-acts .btn{flex:1;min-width:140px;text-align:center;font-size:14px;padding:10px 12px;text-decoration:none}
+.vlin{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.vlin:last-child{border-bottom:0}.vlin:hover{background:var(--off)}
+.vlin .vn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--terra-soft);color:var(--terra-d);display:grid;place-items:center;font-weight:700;font-size:13px}
+.vlin.feita .vn{background:#E6F1E6;color:#1F7A45}
+.vlin .vlt{flex:1;min-width:0}.vlin .vltn{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.vlin .vltn b{font-size:15px}
+.vlin .vlt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlin .vacts{flex:none;display:flex;align-items:center;gap:6px}
+.vlin .vico{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--brown);background:#fff}
+.vlin .vico.w{color:#1F7A45;border-color:#CFE6D6}.vlin .vico svg{width:18px;height:18px}
+.vlin .vdsel{width:auto;padding:6px 8px;font-size:13px}
+.vsem,.vedit{margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px}
+.vsem summary,.vedit summary{cursor:pointer;font-weight:700;padding:6px 0}
