@@ -35,3 +35,9 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - **Banco** (`sql/crm_v5_0_pedidos.sql`): `b2b_precos` (+ histórico), `b2b_estoque`, `b2b_config` (teto 5%, meta 4%, sem pedido mínimo, validade 7 dias, `envio_tiny_ativo`), `crm_condicoes_cliente`, `pedidos`, `pedido_itens`; funções `pedido_salvar`, `pedido_json`, `pedidos_lista`, `b2b_loja`, `pedido_liberar`, `pedido_cancelar`.
 - **Edge Functions** (código em `../integracao-tiny/`): `tiny-estoque` (só leitura no Tiny: mapa das variações e estoque; rotina `tiny-estoque-rodizio`) e `pedido-tiny` (cria o pedido no Tiny com vendedor e OC "CRM-nº"; **desligado** até o aprovo do Yuri; com `simular` só monta o pedido).
 - Teste local: `teste.html?papel=vendas&me=Pedro#pedidos` (o mock tem pedidos fictícios).
+
+## v5.1 (03/12/2026) · login por código e app no iPhone
+- **Login por código de 6 dígitos** (`verifyOtp`, tipo `email`), além do link. Resolve o iPhone: o app instalado na tela de início tem armazenamento separado do Safari, e o link do e-mail abria no Safari.
+  - **Depende do modelo de e-mail do Supabase** (Authentication › Emails › Magic Link) trazer o código `{{ .Token }}`. Sem isso, o e-mail só tem o link.
+- `manifest.json` volta a `standalone`, com ícone (`icone-180.png`, `icone-512.png`) e metas do iPhone: "Compartilhar › Adicionar à Tela de Início" instala como app.
+- Pedido de teste real enviado ao Tiny em 03/12 (autorizado pelo Yuri): CRM nº 1 → Tiny nº 1354, cliente de teste CRM-TESTE-01, OC "CRM-1", em aberto.
