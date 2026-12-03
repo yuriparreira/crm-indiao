@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.20';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.21';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1538,7 +1538,9 @@ var ICON_NUVEM_OFF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none
 var ICON_SETA_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
 var ICON_OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
 var NET_VOLTOU = 0;
-function nFila() { try { return (JSON.parse(localStorage.getItem('pd_fila_v1') || '[]') || []).length; } catch (e) { return 0; } }
+function nLs(k) { try { return (JSON.parse(localStorage.getItem(k) || '[]') || []).length; } catch (e) { return 0; } }
+function nFila() { return nLs('pd_fila_v1') + nLs('pd_lojas_fila_v1'); }
+function txtFila() { var p = nLs('pd_fila_v1'), l = nLs('pd_lojas_fila_v1'), a = []; if (p) a.push(p + (p > 1 ? ' pedidos' : ' pedido')); if (l) a.push(l + (l > 1 ? ' lojas novas' : ' loja nova')); return a.join(' e ') + ' na fila'; }
 function faixaOffline() {
   var chip = document.getElementById('net'), bar = document.getElementById('netbar'); if (!chip || !bar) return;
   var off = OFFLINE || !navigator.onLine, fila = nFila();
@@ -1549,7 +1551,7 @@ function faixaOffline() {
     chip.className = 'net off'; chip.innerHTML = '<i></i>Offline'; chip.hidden = false;
     bar.className = 'netbar off'; bar.hidden = false;
     bar.innerHTML = '<span class="ic">' + ICON_NUVEM_OFF + '</span><span class="tx"><b>Sem internet</b>' + (quando ? '<span>Dados de ' + quando + '</span>' : '') + '</span>' +
-      (fila ? '<span class="fila">' + fila + (fila > 1 ? ' pedidos' : ' pedido') + ' na fila</span>' : '<span class="dica">Pedidos ficam no celular</span>');
+      (fila ? '<span class="fila">' + txtFila() + '</span>' : '<span class="dica">Pedidos ficam no celular</span>');
     return;
   }
   bar.hidden = true;

@@ -1,0 +1,6 @@
+-- CRM v5.21 · 03/12/2026 · Comercial · APLICADO (migração crm_v5_21_loja_nova_offline), pedido do Yuri
+-- Loja nova sem internet: o app cria o id da loja no celular e manda depois. b2b_conta_nova(p) aceita p.id (uuid):
+--   se a loja com esse id já existe (reenvio), só completa o cadastro; se o CNPJ já existe, devolve a loja existente
+--   (o app troca o id local pelo do banco nos pedidos da fila). p.receita = 'sim' | 'nao' grava a origem
+--   'App de pedido' ou 'App de pedido · sem consulta à Receita'. A consulta à Receita (BrasilAPI) ficou opcional.
+-- Corpo completo da função na migração.

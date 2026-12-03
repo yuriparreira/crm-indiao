@@ -25,6 +25,15 @@ function hora(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLoca
 function lsGet(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço ou modo privado */ } }
 function q(r) { if (r.error) throw new Error(r.error.message); return r.data; }
+// v5.21: loja nova sem internet fica no celular (fila própria) e entra no CRM/Tiny antes dos pedidos dela
+var LS_LOJAS_FILA = 'pd_lojas_fila_v1';
+function uuid4() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) { var r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+function contaLocal(x) { return { id: x.id, nome: x.nome, cidade: x.cidade || '', uf: x.uf || '', cnpj: x.cnpj || '', whatsapp: x.whatsapp || '', segmento: null, cliente: null, pendente: true }; }
+async function carregarVendedores() {   // v5.21: guardada no celular para o gestor tirar pedido sem internet
+  if (online()) { try { P.vendedores = q(await CTX.sb.rpc('pedido_vendedores')) || []; lsSet('pd_vendedores_v1', P.vendedores); return; } catch (x) { /* usa a cópia */ } }
+  P.vendedores = lsGet('pd_vendedores_v1', []) || [];
+}
+function lojaPendente(id) { return lsGet(LS_LOJAS_FILA, []).some(function (x) { return x.id === id; }); }
 function uid() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function root() { return document.getElementById('pedRoot'); }
 function papel() { return D().papel; }
@@ -86,6 +95,8 @@ async function carregarContas() {
   var cli = {};
   (q(r[1]) || []).forEach(function (p) { if (p.conta_id) cli[p.conta_id] = p; });
   P.contas = (q(r[0]) || []).map(function (c) { c.cliente = cli[c.id] || null; return c; });
+  var ids = {}; P.contas.forEach(function (c) { ids[c.id] = 1; });
+  lsGet(LS_LOJAS_FILA, []).forEach(function (x) { if (!ids[x.id]) P.contas.push(contaLocal(x)); });   // v5.21: lojas cadastradas sem internet
   lsSet('pd_contas_v1', P.contas);
   return P.contas;
 }
@@ -174,7 +185,7 @@ async function telaLista() {
   }).join('');
   // v5.10: texto das condições aprovado pelo Yuri (03/12); todos que tiram pedido exportam a tabela
   // v5.18: atalhos em cartões com ícone (grade de 3 no computador, lista no celular)
-  var at = [['lojaNovaLista', 'loja', 'Cadastrar loja nova', 'Busca o CNPJ na Receita e cria no Tiny']];
+  var at = [['lojaNovaLista', 'loja', 'Cadastrar loja nova', 'Com ou sem internet · Receita opcional']];
   if (gestor() || TAB_VENDEDORES) at.push(['tabelaPdf', 'pdf', 'Tabela de preços', 'PDF para mandar ao lojista']);
   if (gestor()) at.push(['precos', 'preco', 'Preços de atacado', 'Lista do Tiny, ao vivo']);
   h += '<div class="pd-lbl" style="margin-top:22px">Atalhos</div><div class="pd-atalhos">' + at.map(function (a) {
@@ -250,7 +261,7 @@ async function telaLoja() {
   pintar(passos(1) + '<h2>Para qual loja?</h2><p class="sub">Carregando lojas…</p>');
   try { await carregarContas(); } catch (e) { CTX.toast(e.message, true); return; }
   pintar(passos(1) + '<h2>Para qual loja?</h2><input class="pd-search" id="pdBusca" placeholder="Nome da loja, cidade ou CNPJ" autocomplete="off" value="' + esc(P.busca || '') + '">' +
-    '<button class="pd-btn sec full" data-pd="lojaNova" style="margin:0 0 12px">+ Cadastrar loja nova (busca o CNPJ na Receita)</button><div id="pdLojas"></div>' +
+    '<button class="pd-btn sec full" data-pd="lojaNova" style="margin:0 0 12px">+ Cadastrar loja nova</button><div id="pdLojas"></div>' +
     '<button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>');
   listaLojas();
   var b = document.getElementById('pdBusca'); b.addEventListener('input', function () { P.busca = b.value; listaLojas(); });
@@ -259,7 +270,7 @@ function listaLojas() {
   var t = String(P.busca || '').trim().toLowerCase(), dg = t.replace(/\D/g, '');
   var rec = lsGet(LS_REC, []);
   var cards = function (arr) { return arr.map(function (c) {
-    return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b><span>' + tagTit(P.tit && P.tit[c.id]) + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + '</span></div><div class="l2">' +
+    return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b><span>' + tagTit(P.tit && P.tit[c.id]) + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + (c.pendente || lojaPendente(c.id) ? '<span class="pd-tag" style="background:#F3E7D3;color:#7A5418">No celular</span>' : '') + '</span></div><div class="l2">' +
       esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.cliente && c.cliente.ultimo_pedido ? ' · último pedido ' + br(c.cliente.ultimo_pedido) : '') + '</div></button>'; }).join(''); };
   var h = '';
   if (!t) {
@@ -279,13 +290,13 @@ async function escolherLoja(id) {
   pintar(passos(1) + '<p class="sub">Abrindo a loja…</p>');
   var guard = lsGet('pd_lojas_v1', {});
   try {
-    if (online()) { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: id })); guard[id] = P.loja; var ks = Object.keys(guard); if (ks.length > 40) delete guard[ks[0]]; lsSet('pd_lojas_v1', guard); }
+    if (online() && !lojaPendente(id)) { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: id })); guard[id] = P.loja; var ks = Object.keys(guard); if (ks.length > 40) delete guard[ks[0]]; lsSet('pd_lojas_v1', guard); }
     else {
       var c = (P.contas || []).filter(function (x) { return x.id === id; })[0];
       P.loja = guard[id] || { conta: c, novo: !(c && c.cliente), condicoes: null, pos_venda: c && c.cliente ? { n_pedidos: null, ultimo_pedido: c.cliente.ultimo_pedido } : null, ultima_nf: null, ultimo_pedido: null };
     }
     await carregarCatalogo(online());
-    if (gestor() && online() && !P.vendedores) { try { P.vendedores = q(await CTX.sb.rpc('pedido_vendedores')) || []; } catch (x) { P.vendedores = []; } }
+    if (gestor() && !(P.vendedores && P.vendedores.length)) await carregarVendedores();
   } catch (e) { CTX.toast(e.message, true); return telaLoja(); }
   var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
   telaFicha();
@@ -294,30 +305,31 @@ async function escolherLoja(id) {
 var NOVA_CAMPOS = [['nome', 'Nome da loja (fantasia)', ''], ['razao_social', 'Razão social', ''], ['ie', 'Inscrição estadual', 'Número ou ISENTO'], ['cep', 'CEP', ''], ['endereco', 'Endereço', 'Rua, avenida…'],
   ['numero', 'Número', ''], ['complemento', 'Complemento', ''], ['bairro', 'Bairro', ''], ['cidade', 'Cidade', ''], ['uf', 'UF', 'SP'], ['whatsapp', 'WhatsApp da loja', '(DDD) 9…'], ['email', 'E-mail da loja', 'Dá acesso ao portal'], ['telefone', 'Telefone', '']];
 function telaLojaNova(reset) {
-  if (reset || !P.nova) { var dg0 = String(P.busca || '').replace(/\D/g, ''); P.nova = { cnpj: dg0.length === 14 ? dg0 : '', dados: {}, receita: null, msg: '' }; }
+  if (reset || !P.nova) { var dg0 = String(P.busca || '').replace(/\D/g, ''); P.nova = { cnpj: dg0.length === 14 || dg0.length === 11 ? dg0 : '', dados: {}, receita: null, msg: '' }; if (!/^\d+$/.test(String(P.busca || '').replace(/[\s.\/-]/g, '')) && P.busca) P.nova.dados.nome = P.busca; }
   P.tela = 'lojaNova';
-  var N = P.nova, d = N.dados, r = N.receita;
-  if (!online()) { pintar(passos(1) + '<h2>Loja nova</h2><div class="pd-warn">Para cadastrar uma loja nova precisa de internet (Receita e Tiny). Você pode montar o pedido de uma loja já cadastrada sem internet.</div><button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>'); return; }
-  var h = passos(1) + '<h2>Loja nova</h2><p class="sub">Digite o CNPJ (ou o CPF, se for lojista pessoa física): com CNPJ o app busca os dados na Receita. Confira, complete e salve. A loja entra no CRM e no Tiny na hora.</p>' +
-    '<div class="pd-row2" style="gap:8px"><input class="pd-in" id="nvCnpj" inputmode="numeric" placeholder="CNPJ ou CPF (só números)" value="' + esc(N.cnpj) + '" style="max-width:none;flex:1"><button class="pd-btn" data-pd="buscarCnpj">Buscar</button></div>';
+  var N = P.nova, d = N.dados, r = N.receita, on = online(), dg = String(N.cnpj || '').replace(/\D/g, ''), pf = dg.length === 11;
+  var h = passos(1) + '<h2>Loja nova</h2><p class="sub">Preencha os dados da loja. ' + (on ? 'Se quiser, toque em <b>Consultar na Receita</b> para preencher sozinho (opcional).' : 'A loja fica salva neste celular e entra no CRM e no Tiny quando a rede voltar. Você já pode montar o pedido dela.') + '</p>';
+  h += '<div class="pd-lbl">CNPJ ou CPF *</div><input class="pd-in" id="nvCnpj" inputmode="numeric" placeholder="Só números" value="' + esc(N.cnpj) + '" style="max-width:none;width:100%">' +
+    (on ? '<button class="pd-btn sec full" data-pd="buscarCnpj" style="margin-top:8px;min-height:44px;padding:10px 14px;font-size:15px">Consultar na Receita <span style="font-weight:500;color:var(--muted)">(opcional)</span></button>' : '') +
+    '<p class="pd-mini" style="margin:6px 0 0">' + (on ? 'Confere a situação do CNPJ e preenche nome e endereço. CPF não tem consulta.' : 'Sem internet não dá para consultar a Receita. Confira o CNPJ depois, em Clientes.') + '</p>';
   if (N.msg) h += '<div class="pd-warn">' + N.msg + '</div>';
   if (N.parecidas && N.parecidas.length) h += '<div class="pd-warn"><b>Já existe?</b> Lojas com nome parecido no CRM. Se for a mesma, abra a que já existe:</div>' +
     N.parecidas.map(function (c) { return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b>' + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + '</div><div class="l2">' + esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.cnpj ? ' · CNPJ ' + esc(c.cnpj) : ' · sem CNPJ no cadastro') + '</div></button>'; }).join('');
   if (r) {
     h += '<div class="pd-info" style="margin-top:12px"><div class="row"><span>Situação na Receita</span><b style="color:' + (/ATIVA/i.test(r.situacao) ? 'var(--wa)' : 'var(--late)') + '">' + esc(r.situacao || '—') + '</b></div>' +
-      (r.pf ? '<div class="row"><span>Atenção</span><span style="text-align:right">Pessoa física entra como cliente com vendedor do atacado e 5 peças ou mais. Na nota sai como consumidor final se não tiver IE.</span></div>' : '') +
       (r.atividade ? '<div class="row"><span>Atividade</span><span style="text-align:right">' + esc(r.atividade) + '</span></div>' : '') +
       (r.abertura ? '<div class="row"><span>Aberta em</span><span>' + br(r.abertura) + '</span></div>' : '') + '</div>';
-    h += NOVA_CAMPOS.map(function (f) {
-      return '<div class="pd-lbl">' + f[1] + (f[0] === 'nome' ? ' *' : '') + '</div><input class="pd-in" data-nv="' + f[0] + '" value="' + esc(d[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"' + (f[0] === 'email' ? ' type="email" inputmode="email"' : f[0] === 'cep' || f[0] === 'whatsapp' || f[0] === 'telefone' ? ' inputmode="tel"' : '') + '>' +
-        (f[0] === 'email' && r.email ? '<p class="pd-mini" style="margin:4px 0 0">Na Receita: ' + esc(r.email) + ' (às vezes é o e-mail do contador; confirme com a loja)</p>' : '');
-    }).join('');
-    h += '<button class="pd-btn full" data-pd="salvarLojaNova">Salvar loja e continuar o pedido</button>';
   }
+  if (pf) h += '<div class="pd-net">Pessoa física entra como cliente com vendedor do atacado e 5 peças ou mais. Na nota sai como consumidor final se não tiver IE.</div>';
+  h += NOVA_CAMPOS.map(function (f) {
+    return '<div class="pd-lbl">' + f[1] + (f[0] === 'nome' ? ' *' : '') + '</div><input class="pd-in" data-nv="' + f[0] + '" value="' + esc(d[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"' + (f[0] === 'email' ? ' type="email" inputmode="email"' : f[0] === 'cep' || f[0] === 'whatsapp' || f[0] === 'telefone' ? ' inputmode="tel"' : '') + '>' +
+      (f[0] === 'email' && r && r.email ? '<p class="pd-mini" style="margin:4px 0 0">Na Receita: ' + esc(r.email) + ' (às vezes é o e-mail do contador; confirme com a loja)</p>' : '');
+  }).join('');
+  h += '<button class="pd-btn full" data-pd="salvarLojaNova">' + (on ? 'Salvar loja e continuar o pedido' : 'Salvar no celular e continuar o pedido') + '</button>';
   h += '<button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>';
   pintar(h);
   var ic = document.getElementById('nvCnpj'); ic.addEventListener('input', function () { N.cnpj = ic.value; });
-  if (!r) ic.focus();
+  if (!N.cnpj) ic.focus();
 }
 function lerNova() { document.querySelectorAll('[data-nv]').forEach(function (i) { P.nova.dados[i.dataset.nv] = i.value.trim(); }); }
 function validoCpf(c) {
@@ -337,11 +349,8 @@ async function buscarCnpj() {
   if (!P.contas) { try { await carregarContas(); } catch (x) { /* o banco confere o CNPJ de novo ao salvar */ } }
   var ja = (P.contas || []).filter(function (x) { return String(x.cnpj || '').replace(/\D/g, '') === c; })[0];
   if (ja) { N.msg = 'Essa loja já está no CRM: <b>' + esc(ja.nome) + '</b>. <button class="pd-btn sec full" data-pdl="' + ja.id + '" style="margin-top:8px">Abrir ' + esc(ja.nome) + '</button>'; return telaLojaNova(); }
-  if (pf) {   // lojista pessoa física (regra do Yuri, 03/12): sem consulta à Receita; vira cliente com vendedor do atacado e 5 peças ou mais
-    N.receita = { situacao: 'Pessoa física (sem consulta à Receita)', atividade: '', abertura: '', email: '', pf: true };
-    N.dados = N.dados && N.dados.nome ? N.dados : {}; N.parecidas = [];
-    return telaLojaNova();
-  }
+  if (pf) { N.msg = 'CPF não tem consulta na Receita: preencha os dados à mão.'; N.parecidas = []; return telaLojaNova(); }
+  if (!online()) { N.msg = 'Sem internet: preencha à mão. A consulta é opcional.'; return telaLojaNova(); }
   CTX.toast('Buscando na Receita…');
   try {
     var res = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + c);
@@ -350,15 +359,15 @@ async function buscarCnpj() {
     var j = await res.json(), tel = String(j.ddd_telefone_1 || '').replace(/\D/g, '');
     var lg = [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' ');
     N.receita = { situacao: j.descricao_situacao_cadastral || '', atividade: j.cnae_fiscal_descricao || '', abertura: j.data_inicio_atividade || '', email: String(j.email || '').toLowerCase() };
-    N.dados = { nome: titulo(j.nome_fantasia || j.razao_social || ''), razao_social: j.razao_social || '', ie: '', cep: String(j.cep || '').replace(/\D/g, ''), endereco: titulo(lg), numero: j.numero || '',
-      complemento: titulo(j.complemento || ''), bairro: titulo(j.bairro || ''), cidade: titulo(j.municipio || ''), uf: j.uf || '', whatsapp: '', email: '', telefone: tel };
+    var dv = N.dados || {};   // o que o vendedor já digitou (WhatsApp, e-mail, IE) continua
+    N.dados = { nome: titulo(j.nome_fantasia || j.razao_social || '') || dv.nome || '', razao_social: j.razao_social || dv.razao_social || '', ie: dv.ie || '', cep: String(j.cep || '').replace(/\D/g, '') || dv.cep || '', endereco: titulo(lg) || dv.endereco || '', numero: j.numero || dv.numero || '',
+      complemento: titulo(j.complemento || '') || dv.complemento || '', bairro: titulo(j.bairro || '') || dv.bairro || '', cidade: titulo(j.municipio || '') || dv.cidade || '', uf: j.uf || dv.uf || '', whatsapp: dv.whatsapp || '', email: dv.email || '', telefone: dv.telefone || tel };
     // lojas com nome parecido já no CRM (pode ser a mesma loja com outro CNPJ ou sem CNPJ no cadastro)
     var alvo = [nrmNome(j.nome_fantasia), nrmNome(j.razao_social)].filter(function (x) { return x.length >= 4; });
     N.parecidas = (P.contas || []).filter(function (x) { var n = nrmNome(x.nome); return n.length >= 4 && alvo.some(function (a) { return n.indexOf(a) >= 0 || a.indexOf(n) >= 0; }); }).slice(0, 5);
     if (!/ATIVA/i.test(N.receita.situacao)) N.msg = 'Atenção: o CNPJ está <b>' + esc(N.receita.situacao || 'sem situação') + '</b> na Receita. Fale com o gestor antes de vender.';
   } catch (e) {
-    N.msg = esc(e.message || 'Não consegui consultar a Receita.') ;
-    N.receita = N.receita || { situacao: 'não consultada', atividade: '', abertura: '', email: '' };
+    N.msg = erroRede(e) ? 'A Receita não respondeu (sem internet ou sinal fraco). Pode preencher à mão: a consulta é opcional.' : esc(e.message || 'Não consegui consultar a Receita.') + ' Pode preencher à mão.';
   }
   telaLojaNova();
 }
@@ -366,26 +375,43 @@ function nrmNome(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g
 function titulo(t) { return String(t || '').toLowerCase().replace(/(^|\s|\/|-)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); }).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, function (m) { return m.toLowerCase(); }); }
 async function salvarLojaNova() {
   lerNova();
-  var N = P.nova, d = N.dados;
+  var N = P.nova, d = N.dados, c = String(document.getElementById('nvCnpj') ? document.getElementById('nvCnpj').value : N.cnpj || '').replace(/\D/g, ''); N.cnpj = c;
+  var pf = c.length === 11;
+  if (pf ? !validoCpf(c) : !validoCnpj(c)) { CTX.toast(c ? (pf ? 'CPF inválido: confira os 11 números' : 'CNPJ inválido: confira os 14 números (ou 11, se for CPF)') : 'Informe o CNPJ ou o CPF da loja', true); return; }
   if (!d.nome) { CTX.toast('Informe o nome da loja', true); return; }
   if (d.email && !/^[^@\s;,]+@[^@\s;,]+\.[^@\s;,]+$/.test(d.email)) { CTX.toast('E-mail inválido', true); return; }
-  var corpo = Object.assign({ cnpj: N.cnpj }, d);
+  if (!P.contas) { try { await carregarContas(); } catch (x) { /* o banco confere o CNPJ de novo ao salvar */ } }
+  var ja = (P.contas || []).filter(function (x) { return String(x.cnpj || '').replace(/\D/g, '') === c; })[0];
+  if (ja) { N.msg = 'Essa loja já está no CRM: <b>' + esc(ja.nome) + '</b>. <button class="pd-btn sec full" data-pdl="' + ja.id + '" style="margin-top:8px">Abrir ' + esc(ja.nome) + '</button>'; return telaLojaNova(); }
+  var consultada = !!(N.receita && N.receita.situacao);
+  var corpo = Object.assign({ cnpj: c, receita: consultada ? 'sim' : 'nao' }, d);
+  if (!online()) return lojaNoCelular(corpo);
   try {
     CTX.toast('Salvando a loja…');
     var r = q(await CTX.sb.rpc('b2b_conta_nova', { p: corpo }));
-    var aviso = r.ja_existia ? 'A loja já existia no CRM; completei o cadastro.' : 'Loja cadastrada no CRM ✓';
-    try {
-      var t = await CTX.sb.functions.invoke('pedido-tiny', { body: { acao: 'contato', conta_id: r.id } });
-      var tr = t && t.data;
-      if (tr && tr.ok) aviso += tr.simular ? ' (Tiny: envio desligado, cadastra no 1º pedido)' : tr.ja_no_tiny ? ' Já estava no Tiny ✓' : ' Cadastrada no Tiny ✓';
-      else aviso += ' Tiny: vai no 1º pedido' + (tr && tr.erro ? ' (' + tr.erro + ')' : '');
-    } catch (x) { aviso += ' Tiny: vai no 1º pedido.'; }
+    var aviso = (r.ja_existia ? 'A loja já existia no CRM; completei o cadastro.' : 'Loja cadastrada no CRM ✓') + await contatoTiny(r.id);
     CTX.toast(aviso);
     var nova = { id: r.id, nome: r.nome, cidade: r.cidade, uf: r.uf, cnpj: r.cnpj, whatsapp: r.whatsapp, segmento: r.segmento, cliente: null };
     P.contas = (P.contas || []).filter(function (x) { return x.id !== r.id; }).concat([nova]); lsSet('pd_contas_v1', P.contas);
     P.nova = null;
     escolherLoja(r.id);
-  } catch (e) { CTX.toast(e.message, true); }
+  } catch (e) { if (erroRede(e)) return lojaNoCelular(corpo); CTX.toast(e.message, true); }
+}
+async function contatoTiny(id) {
+  try {
+    var t = await CTX.sb.functions.invoke('pedido-tiny', { body: { acao: 'contato', conta_id: id } }), tr = t && t.data;
+    if (tr && tr.ok) return tr.simular ? ' (Tiny: envio desligado, cadastra no 1º pedido)' : tr.ja_no_tiny ? ' Já estava no Tiny ✓' : ' Cadastrada no Tiny ✓';
+    return ' Tiny: vai no 1º pedido' + (tr && tr.erro ? ' (' + tr.erro + ')' : '');
+  } catch (x) { return ' Tiny: vai no 1º pedido.'; }
+}
+function lojaNoCelular(corpo) {
+  corpo.id = uuid4();
+  var fila = lsGet(LS_LOJAS_FILA, []); fila.push(corpo); lsSet(LS_LOJAS_FILA, fila);
+  P.contas = (P.contas || lsGet('pd_contas_v1', []) || []).concat([contaLocal(corpo)]); lsSet('pd_contas_v1', P.contas);
+  window.dispatchEvent(new Event('crm-fila'));
+  CTX.toast('Loja salva no celular. Ela entra no CRM e no Tiny quando a internet voltar.');
+  P.nova = null;
+  escolherLoja(corpo.id);
 }
 function tagTit(t) {
   if (!t || !(Number(t.aberto) > 0)) return '';
@@ -420,7 +446,7 @@ function telaFicha() {
     '<div class="row"><span>Títulos em aberto</span><b>' + titLoja(L.titulos) + '</b></div>' +
     (L.condicoes && L.condicoes.motivo ? '<div class="row"><span>Condição especial</span><b>' + esc(L.condicoes.motivo) + '</b></div>' : '') +
     '</div>';
-  if (gestor()) h += '<button class="pd-btn sec full" data-pd="condicoes">Condições desta loja (gestor)</button>';
+  if (gestor() && online() && !lojaPendente(P.loja.conta.id)) h += '<button class="pd-btn sec full" data-pd="condicoes">Condições desta loja (gestor)</button>';
   h += '<button class="pd-btn sec full" data-pd="trocarLoja">Trocar de loja</button>';
   h += rodape((up ? '<button class="pd-btn sec" data-pd="repetir">Repetir último</button>' : '<div class="tt"><b>Tudo certo?</b><small>Agora escolha os produtos</small></div>') + '<button class="pd-btn" data-pd="comecar">Começar pedido ›</button>');
   pintar(h);
@@ -580,19 +606,22 @@ function corpo(acao) {
     valor_frete: ped.entrega === 'Entrega Indião' ? ped.valor_frete : 0, desconto_pct: ped.desconto_pct, obs: ped.obs, obs_interna: ped.obs_interna, acao: acao,
     itens: Object.keys(ped.itens).map(function (s) { return { sku: s, qtd: ped.itens[s] }; }) };
 }
-function naFila(acao) {
+function naFila(acao, comRede) {
     var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(corpo(acao)); lsSet('pd_fila_v1', fila); window.dispatchEvent(new Event('crm-fila'));
     if (acao === 'enviar') {
       localStorage.removeItem(LS_RASC); P.tela = 'fim';
-      pintar(passos(4) + '<h2>Pedido salvo no celular</h2><div class="pd-net"><b>Sem internet agora.</b> O pedido de ' + esc(P.loja.conta.nome) + ' (' + totais().pecas + ' peças, ' + brl(totais().total) + ') está guardado neste celular e é enviado sozinho quando a internet voltar com o app aberto. O PDF fica disponível depois do envio, em Pedidos.</div>' +
+      pintar(passos(4) + '<h2>' + (comRede ? 'Pedido enviado com a loja nova' : 'Pedido salvo no celular') + '</h2><div class="pd-net">' + (comRede ? 'A loja nova e o pedido foram enviados juntos. Confira em Pedidos.</div>' : '<b>Sem internet agora.</b> O pedido de ' + esc(P.loja.conta.nome) + ' (' + totais().pecas + ' peças, ' + brl(totais().total) + ') está guardado neste celular e é enviado sozinho quando a internet voltar com o app aberto. O PDF fica disponível depois do envio, em Pedidos.</div>') +
         '<button class="pd-btn full" data-pd="voltarLista">Ver pedidos</button>');
       P.ped = null;
-    } else CTX.toast(acao === 'orcamento' ? 'Sem internet: orçamento salvo no celular. O PDF sai quando a internet voltar, em Pedidos.' : 'Sem internet: rascunho salvo no celular.');
+    } else CTX.toast(comRede ? 'Loja nova e ' + (acao === 'orcamento' ? 'orçamento' : 'rascunho') + ' enviados. Confira em Pedidos.' : acao === 'orcamento' ? 'Sem internet: orçamento salvo no celular. O PDF sai quando a internet voltar, em Pedidos.' : 'Sem internet: rascunho salvo no celular.');
 }
 async function salvar(acao) {
   lerRevisar();
   if (acao !== 'rascunho' && P.ped.prazoLivre && aPrazo(P.ped.forma) && !diasPrazo(P.ped.prazo)) { CTX.toast('Digite o prazo negociado: dias separados por barra, ex.: 30/60/90.', true); return; }
   if (!online()) return naFila(acao);
+  if (lojaPendente(P.ped.conta_id)) {   // loja cadastrada sem internet que ainda não subiu: sobe a loja e o pedido juntos
+    naFila(acao, true); await enviarFila(); P.lista = null; return;
+  }
   var ROT = { enviar: 'Enviar pedido', rascunho: 'Rascunho', orcamento: 'Orçamento' };
   var bt = document.querySelector('[data-pd="' + acao + '"]'); if (bt) { bt.disabled = true; bt.textContent = acao === 'enviar' ? 'Enviando…' : 'Salvando…'; }
   try {
@@ -615,13 +644,31 @@ async function salvar(acao) {
   }
 }
 async function enviarFila() {
-  var fila = lsGet('pd_fila_v1', []); if (!fila.length || !online()) return;
+  if (!online()) return;
+  // 1) lojas cadastradas sem internet (os pedidos delas dependem do cadastro)
+  var lojas = lsGet(LS_LOJAS_FILA, []), restoL = [], troca = {}, okL = 0, travadas = {};
+  for (var k = 0; k < lojas.length; k++) {
+    try { var r = q(await CTX.sb.rpc('b2b_conta_nova', { p: lojas[k] })); troca[lojas[k].id] = r.id; okL++; await contatoTiny(r.id); }
+    catch (e) { restoL.push(lojas[k]); travadas[lojas[k].id] = 1; if (!erroRede(e)) CTX.toast('Loja ' + lojas[k].nome + ' não entrou no CRM: ' + e.message, true); }
+  }
+  if (lojas.length) {
+    lsSet(LS_LOJAS_FILA, restoL);
+    var cs = P.contas || lsGet('pd_contas_v1', null);
+    if (cs) { cs = cs.map(function (c) { if (troca[c.id]) { c = Object.assign({}, c, { id: troca[c.id] }); delete c.pendente; } else if (c.pendente && !travadas[c.id]) delete c.pendente; return c; }); lsSet('pd_contas_v1', cs); if (P.contas) P.contas = cs; }
+    var rec = lsGet(LS_REC, []); if (rec.some(function (x) { return troca[x]; })) lsSet(LS_REC, rec.map(function (x) { return troca[x] || x; }));
+    if (okL) CTX.toast(okL + (okL > 1 ? ' lojas salvas no celular entraram' : ' loja salva no celular entrou') + ' no CRM ✓');
+  }
+  // 2) pedidos
+  var fila = lsGet('pd_fila_v1', []); if (!fila.length) { window.dispatchEvent(new Event('crm-fila')); return; }
   var resto = [], ok = 0;
   for (var i = 0; i < fila.length; i++) {
+    if (troca[fila[i].conta_id]) fila[i].conta_id = troca[fila[i].conta_id];
+    if (travadas[fila[i].conta_id]) { resto.push(fila[i]); continue; }   // a loja ainda não entrou: o pedido espera
     try { await CTX.sb.rpc('pedido_salvar', { p: fila[i] }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
   }
   lsSet('pd_fila_v1', resto); window.dispatchEvent(new Event('crm-fila'));
   if (ok) CTX.toast(ok + ' pedido(s) salvos no celular foram enviados ✓');
+  if ((ok || okL) && P.tela === 'lista') { P.lista = null; telaLista(); }   // a lista já aberta mostra o que acabou de subir
   if (resto.length) CTX.toast(resto.length + ' pedido(s) não foram aceitos. Abra Pedidos para ver.', true);
 }
 function textoWhats(p) {
@@ -673,7 +720,7 @@ async function abrirPedido(id) {
 }
 async function editarPedido() {
   var p = P.res;
-  try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); await carregarCatalogo(true); if (gestor() && !P.vendedores) P.vendedores = q(await CTX.sb.rpc('pedido_vendedores')) || []; } catch (e) { CTX.toast(e.message, true); return; }
+  try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); await carregarCatalogo(true); if (gestor() && !(P.vendedores && P.vendedores.length)) await carregarVendedores(); } catch (e) { CTX.toast(e.message, true); return; }
   P.ped = { id: p.id, origem_local: p.origem_local || uid(), conta_id: p.conta_id, itens: {}, forma: p.forma || '', prazo: p.prazo || '', vendedor: p.vendedor || '', entrega: p.entrega, valor_frete: Number(p.valor_frete) || 0, desconto_pct: Number(p.desconto_pct) || 0, obs: p.obs || '', obs_interna: p.obs_interna || '', eraOrcamento: p.status === 'orcamento' };
   (p.itens || []).forEach(function (i) { P.ped.itens[i.sku] = i.qtd; });
   salvarLocal(); telaRevisar();
