@@ -6,7 +6,7 @@ alter table public.b2b_config add column if not exists conta_bancaria_tiny text;
 alter table public.b2b_config add column if not exists vendedores_atacado_tiny text[];
 alter table public.b2b_config add column if not exists natureza_sem_ie_tiny_id text;
 update public.b2b_config set natureza_tiny_id = '339314093', natureza_sem_ie_tiny_id = '339314035', conta_bancaria_tiny = 'IS - Sicoob',
-  vendedores_atacado_tiny = array['Pedro Henrique Campos Rodrigues','Franklin Luiz Campos Bortolini','Claudio Henrique da Silva Amoroso'] where id = 1;
+  vendedores_atacado_tiny = array[ /* nomes completos dos 3 vendedores do atacado, como estão no Tiny (lista só no banco) */ ] where id = 1;
 -- Lojista pessoa física (Yuri, 03/12): CPF vira cliente quando o vendedor é do atacado (vendedores_atacado_tiny) e o pedido tem 5 peças ou mais.
 --   crm_tiny_ingest: a linha "if length(doc) <> 14 ..." ganhou "and not (length(doc) = 11 and vendedor da nota em vendedores_atacado_tiny)".
 --   b2b_conta_nova: aceita CPF (11 números).
