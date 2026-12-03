@@ -46,3 +46,11 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - **Preço de atacado ao vivo** da lista "Tabela Atacado - FOB" do Tiny (`b2b_config.fonte_preco = 'tiny'`), por variação, lido de hora em hora (`tiny-estoque` ação `precos`, rotina `tiny-precos-atacado`). A tabela do CRM fica de reserva. Voltar para a tabela do CRM: `update b2b_config set fonte_preco = 'crm'`.
 - **Pedido no Tiny** (`pedido-tiny` v1.2): OC com o prefixo do força de vendas (`FV-0001`, `pedidos.codigo`), natureza da operação `339314035` (a mesma dos pedidos do Mercos), lista de preço do Tiny e marcador "Força de Vendas". O vendedor é sempre quem tirou o pedido (`perfis.nome_tiny`).
 - App: número do pedido como `FV-0001` na lista, no PDF e no WhatsApp; tela "Preços de atacado" só mostra (o preço muda no Tiny).
+
+## v5.3 (03/12/2026) · ajustes pedidos pelo Yuri no primeiro uso
+- **Pagamento pelas formas de recebimento do Tiny** (lidas todo dia, `tiny-formas-pagamento`) + **prazo** (só no Boleto: 15, 15/30, 15/30/45, 15/30/45/60, 30/60, 30/60/90). Vale-troca e Consignado ficam escondidos (`b2b_config.formas_ocultas`). No Tiny: `forma_pagamento`, `meio_pagamento` e parcelas.
+- **Gestor escolhe o vendedor** do pedido (só quem tem vendedor no Tiny). Pedido sem vendedor do Tiny não é enviado.
+- **Envio ao Tiny na hora** em que o pedido é aprovado; a rotina de 10 min é só a reserva. Trava contra envio duplicado (`pedidos.enviando_em`).
+- Pedido aprovado e ainda fora do Tiny pode ser editado e cancelado.
+- **PDF** gerado com html2canvas + jsPDF (o html2pdf deslocava o conteúdo em telas largas).
+- **Aba Visitas fora do menu** (não usada). A atualização automática não redesenha mais a aba Pedidos.

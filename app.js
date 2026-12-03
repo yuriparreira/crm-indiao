@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.1';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.3';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
 var SUPABASE_URL = 'https://lnihrsdpogrtoqodbmtu.supabase.co';
@@ -1219,7 +1219,6 @@ function nav() {
   if (pb) topo.push(['prosp', sdr ? 'Lojas' : 'Prospecção', ICON.target, 0]);
   if (!sdr) topo.push(['clientes', 'Clientes', ICON.users, 0]);
   if (podePedidos(D.papel)) topo.push(['pedidos', 'Pedidos', ICON_PED, 0]);
-  if (podeRoteiro()) topo.push(['visitas', 'Visitas', ICON.pin, 0]);
   topo.push(['placar', 'Placar', ICON.chart, 0]);
   if (D.admin) topo.push(['painel', 'Painel', ICON.chart, 0]);
   var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
@@ -1255,7 +1254,7 @@ function refresh(silent) {
   var b = document.getElementById('refresh'); b.classList.add('spin');
   return call('crmReload').then(function (nd) {
     D = nd; indexLists(); b.classList.remove('spin'); carregarMetas();
-    if (!S.sheet && !(silent && S.tab === 'visitas')) render(); else nav();
+    if (!S.sheet && !(silent && (S.tab === 'visitas' || S.tab === 'pedidos'))) render(); else nav();
     if (!S.sheet && silent && S.tab === 'visitas') {
       var raiz = document.getElementById('visRoot'), foco = document.activeElement;
       if (raiz && !(foco && raiz.contains(foco) && /INPUT|SELECT|TEXTAREA/.test(foco.tagName)) && !raiz.querySelector('details[open]')) loadVisitas();
@@ -2456,7 +2455,6 @@ function viewPlacar() {
 function viewMais() {
   var it = [];
   if (podePedidos(D.papel)) it.push(['data-tab="funil"', ICON.cols, 'Funil de leads', 'Leads do site e da prospecção por etapa']);
-  if (podeRoteiro()) it.push(['data-tab="visitas"', ICON.pin, 'Visitas e roteiros', 'Lojas por rota, roteiro e prestação de contas']);
   if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
   it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);
   if (D.admin) it.push(['data-tab="painel"', ICON.users, 'Painel do gestor', 'Equipe, funil, origens, perdas, acessos e exportações']);
