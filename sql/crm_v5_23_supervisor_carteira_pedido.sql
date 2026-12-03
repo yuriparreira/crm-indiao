@@ -1,0 +1,7 @@
+-- CRM v5.23 · 03/12/2026 · Comercial · APLICADO (migração crm_v5_23_supervisor_carteira_pedido), aprovo do Yuri
+-- Supervisor (perfis.supervisor) vê a carteira de todos (crm_boot devolve todo o pos_venda e 'sup'; política pv_ler; pode editar pv),
+-- com o dono visível no app. Tira pedido em nome dele ou de um representante (papel 'representante' com nome do Tiny);
+-- o gestor, em nome de qualquer vendedor com nome do Tiny.
+-- Função pode_tirar_por(nome); pedido_vendedores() filtra por ela e devolve o limite de prazo livre;
+-- pedido_salvar e pedido_cancelar aceitam o supervisor nos pedidos dos representantes (trechos trocados por replace na migração).
+-- Testado em 03/12 (transação desfeita): Pedro supervisor vê 48 clientes (46 sem a marca); pedido em nome do Yuri é recusado.

@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.22';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.23';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -174,14 +174,14 @@ function noMes(p, k) { return String(p.atualERP || '').slice(0, 7) === String(D.
 function soma(arr, f) { return arr.reduce(function (s, p) { return s + (f(p) || 0); }, 0); }
 function pvShareNote(p) {
   if (!p.nPed || !p.total || p.vendTotal === '' || p.vendTotal == null) return '';
-  var v = Number(p.vendTotal) || 0, quem = D.admin ? esc(p.vend) : 'você', m = noMes(p, 'vendMes');
+  var v = Number(p.vendTotal) || 0, quem = veEquipe() && !mesmoNome(p.vend, D.me) ? esc(p.vend) : 'você', m = noMes(p, 'vendMes');
   var txt = v >= p.total - 0.5 ? 'Todos os pedidos desta loja foram vendidos por ' + quem + ' (' + money(v) + ').'
     : 'Vendido por ' + quem + ': <b>' + money(v) + '</b> de ' + money(p.total) + '. O resto foi vendido por outra pessoa ou está sem vendedor no Tiny.';
   return '<div class="note">' + txt + (m ? ' Este mês: ' + money(m) + '.' : '') + '</div>';
 }
 function pvShare(p) {
   if (!p.nPed || !p.total || p.vendTotal === '' || p.vendTotal == null) return '';
-  var v = Number(p.vendTotal) || 0, q = D.admin ? ' por ' + p.vend : ' seu';
+  var v = Number(p.vendTotal) || 0, q = veEquipe() && !mesmoNome(p.vend, D.me) ? ' por ' + p.vend : ' seu';
   if (v >= p.total - 0.5) return 'tudo' + q;
   return v ? money(v) + q : 'nada' + q;
 }
@@ -451,14 +451,18 @@ function leadCard(l, compact, stale) {
     (compact ? '' : quick(wa, igFind(l.insta, l.loja || l.nome, l.cidade), mapUrl(l.loja || l.nome, l.cidade, l.uf), 'data-wa="' + esc(l.id) + '"')) + '</div>' +
     '</article>';
 }
+// v5.23: supervisor (D.sup) vê a carteira de todos; o dono do cliente aparece quando não é você
+function veEquipe() { return !!(D.admin || D.sup); }
+function donoTag(p) { return veEquipe() && p.vend && !mesmoNome(p.vend, D.me) ? '<span class="pill dono" title="Carteira de ' + esc(p.vend) + '">' + ICON_DONO + esc(first(p.vend)) + '</span>' : ''; }
+var ICON_DONO = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
 function pvCard(p) {
   var a = pvAlert(p), ds = semCompra(p);
   var wa = waLead(p.whats, p.contato, p.vend);
   var sh = pvShare(p);
   var buy = p.nPed ? p.nPed + (p.nPed > 1 ? ' pedidos' : ' pedido') + ' · ' + money(p.total) + (sh ? ' (' + sh + ')' : '') + (ds != null ? ' · último há ' + ds + 'd' : '') : 'Sem pedido no ERP ainda';
   return '<article class="card ' + (a && a.c ? 'c-' + a.c : '') + '" data-pv="' + esc(p.id) + '">' +
-    '<div class="cm"><div class="ct"><b>' + esc(p.cliente || p.contato) + '</b>' + pill(p.status, PST) + titTag(p) + '</div>' +
-    '<div class="cs">' + esc([p.contato, p.cidade].filter(Boolean).join(' · ')) + (S.vend === 'Todos' ? ' · ' + esc(p.vend) : '') + '</div>' +
+    '<div class="cm"><div class="ct"><b>' + esc(p.cliente || p.contato) + '</b>' + pill(p.status, PST) + donoTag(p) + titTag(p) + '</div>' +
+    '<div class="cs">' + esc([p.contato, p.cidade].filter(Boolean).join(' · ')) + '</div>' +
     '<div class="cn t-muted">' + esc(buy) + '</div>' + titHtml(p) +
     (a ? '<div class="cn ' + (a.c ? 't-' + a.c : 't-muted') + '">' + esc(a.t) + '</div>' : '') +
     quick(wa, igFind(p.insta, p.cliente, String(p.cidade || '').split('/')[0]), mapUrl(p.cliente, p.cidade, ''), 'data-wapv="' + esc(p.id) + '"') + '</div>' +
@@ -732,13 +736,13 @@ function viewClientes() {
   var all = pvs();
   var ativos = all.filter(function (p) { return p.status !== 'Encerrado' && p.status !== 'Inativo'; }).length;
   var risco = all.filter(function (p) { return p.status === 'Em risco' || (pvAlert(p) || {}).c === 'red'; }).length;
-  var geral = D.admin && S.vend === 'Todos';
+  var geral = veEquipe() && S.vend === 'Todos';
   var rec = soma(all, function (p) { return Number(p.total); }), recMes = soma(all, function (p) { return noMes(p, 'mesTotal'); });
   var vend = soma(all, function (p) { return Number(p.vendTotal); }), vendMes = soma(all, function (p) { return noMes(p, 'vendMes'); });
   var mesTxt = function (v) { return v ? money(v) + ' este mês' : 'nada este mês ainda'; };
   var kpiVenda = geral
     ? '<div class="kpi"><b>' + (rec ? money(rec) : '—') + '</b><span>Receita dos clientes (ERP)</span><i>' + mesTxt(recMes) + '</i></div>'
-    : '<div class="kpi"><b>' + money(vend) + '</b><span>' + (D.admin ? 'Vendido por ' + esc(S.vend) : 'Vendido por você') + '</span><i>' + mesTxt(vendMes) + '</i></div>';
+    : '<div class="kpi"><b>' + money(vend) + '</b><span>' + (veEquipe() && !mesmoNome(S.vend, D.me) ? 'Vendido por ' + esc(S.vend) : 'Vendido por você') + '</span><i>' + mesTxt(vendMes) + '</i></div>';
   var out = '<h1>Clientes</h1><div class="date">Pós-venda: cuide de quem já comprou</div>' +
     '<div class="kpis"><div class="kpi"><b>' + all.length + '</b><span>Clientes</span></div>' +
     '<div class="kpi"><b>' + ativos + '</b><span>Ativos</span></div>' +
@@ -1142,7 +1146,7 @@ function renderPV() {
   var p = getPV(F.id);
   var ds = semCompra(p), ticket = p.nPed ? p.total / p.nPed : '';
   var h = head(p.cliente, [p.contato, p.cidade].filter(Boolean).join(' · ')) +
-    '<div class="pb">' + (F.visTopo ? visBlock() : '') + contactRow(p.whats, p.contato, '', waLead(p.whats, p.contato, p.vend), igFind(p.insta, p.cliente, String(p.cidade || '').split('/')[0]), mapUrl(p.cliente, p.cidade, '')) +
+    '<div class="pb">' + (veEquipe() ? '<div class="dono-box">' + ICON_DONO + ' Carteira de <b>' + (mesmoNome(p.vend, D.me) ? 'você' : esc(p.vend || 'ninguém')) + '</b></div>' : '') + (F.visTopo ? visBlock() : '') + contactRow(p.whats, p.contato, '', waLead(p.whats, p.contato, p.vend), igFind(p.insta, p.cliente, String(p.cidade || '').split('/')[0]), mapUrl(p.cliente, p.cidade, '')) +
     '<div class="mx"><div><b>' + (p.nPed || 0) + '</b><span>Pedidos</span></div><div><b>' + (p.total ? money(p.total) : '—') + '</b><span>Total comprado</span></div>' +
     '<div><b>' + (ticket ? money(ticket) : '—') + '</b><span>Ticket médio</span></div><div><b>' + (ds != null ? ds + ' dias' : '—') + '</b><span>Sem comprar</span></div></div>' +
     pvShareNote(p) +
@@ -1252,7 +1256,7 @@ function nav() {
     '<div class="sd-lbl">Menu</div>' +
     topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" title="' + t[1] + '">' + t[2] + '<span class="tl">' + t[1] + '</span>' + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('') +
     '<div class="sd-foot"><div class="sd-me"><span class="av">' + esc(String(D.me || '?').charAt(0).toUpperCase()) + '</span><span class="nm"><b>' + esc(D.me) + '</b><small>' + esc(PAPEL[D.papel] || D.papel) + '</small></span></div>' +
-      (D.admin ? '<label class="sd-ver">Ver a carteira de<select id="vend2"><option>Todos</option>' + D.sellers.map(function (x) { return '<option' + (S.vend === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') +
+      (veEquipe() ? '<label class="sd-ver">Ver a carteira de<select id="vend2"><option>Todos</option>' + D.sellers.map(function (x) { return '<option' + (S.vend === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="sd-row"><button class="sd-mini" data-act="refreshD">' + ICON_REF + 'Atualizar</button><button class="sd-mini" data-act="sairApp">Sair</button></div></div>';
   var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
   S._baixo = baixo.map(function (t) { return t[0]; });
@@ -1262,10 +1266,10 @@ function nav() {
   var nd = document.getElementById('newd'); if (nd) nd.textContent = S.tab === 'prosp' || sdr ? '+ Nova loja' : '+ Novo lead';
   // v5.9: no celular o "+" do meio abre um pedido novo (quem tira pedido); Novo lead fica em Mais
   bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + (ped ? '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' : '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>') + baixo.slice(2).map(bt).join('');
-  document.getElementById('whoBox').innerHTML = D.admin
+  document.getElementById('whoBox').innerHTML = veEquipe()
     ? '<select id="vend" aria-label="Vendedor"><option>Todos</option>' + D.sellers.map(function (s) { return '<option' + (S.vend === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>'
     : '<span class="chipme">' + esc(D.me) + '</span>';
-  if (D.admin) document.getElementById('vend').value = S.vend;
+  if (veEquipe()) document.getElementById('vend').value = S.vend;
 }
 function render() {
   nav();

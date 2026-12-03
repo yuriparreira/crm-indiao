@@ -53,6 +53,9 @@ function precoBase(base) {
 function gestor() { return papel() === 'gestor'; }
 // v5.22: supervisor (perfis.supervisor, hoje o Pedro) vê as vendas de todos, como o gestor; o banco é quem garante
 function veTodas() { return gestor() || !!P.sup; }
+// v5.23: gestor e supervisor escolhem em nome de quem sai o pedido (supervisor: ele ou um representante; o banco confere)
+function escolheVend() { return gestor() || (!!P.sup && (P.vendedores || []).length > 1); }
+function podeMexer(p) { return gestor() || p.vendedor === D().me || (!!P.sup && (P.vendedores || []).some(function (v) { return v.nome === p.vendedor; })); }
 
 /* ---------- dados ---------- */
 async function carregarCatalogo(forcar) {
@@ -230,7 +233,7 @@ function pintarVendas() {
   var em = todos.reduce(function (m, v) { return v.atualizado_em > m ? v.atualizado_em : m; }, '');
   var h = '<h2>Pedidos</h2>' + abasPedidos('vendas') +
     '<p class="sub">Pedidos de venda do Tiny ' + (veTodas() ? 'de toda a equipe' + (P.sup && !gestor() ? ' (você é supervisor)' : '') : 'em que você é o vendedor') + ' · últimos 120 dias' + (em ? ' · atualizado ' + hora(em) : '') + '</p>';
-  if (gestor() && vends.length > 1) h += '<div class="pd-chips"><button class="pd-chip' + (!P.fVend ? ' on' : '') + '" data-pdfv="">Todos</button>' + vends.map(function (v) { return '<button class="pd-chip' + (P.fVend === v ? ' on' : '') + '" data-pdfv="' + esc(v) + '">' + esc(String(v).split(' ')[0]) + '</button>'; }).join('') + '</div>';
+  if (veTodas() && vends.length > 1) h += '<div class="pd-chips"><button class="pd-chip' + (!P.fVend ? ' on' : '') + '" data-pdfv="">Todos</button>' + vends.map(function (v) { return '<button class="pd-chip' + (P.fVend === v ? ' on' : '') + '" data-pdfv="' + esc(v) + '">' + esc(String(v).split(' ')[0]) + '</button>'; }).join('') + '</div>';
   h += '<div class="pd-tot"><div class="row"><span>Vendido no mês</span><b>' + brl(soma(doMes)) + ' · ' + doMes.length + ' pedido(s)</b></div><div class="row"><span>Em aberto no Tiny</span><b>' + brl(soma(abertos)) + ' · ' + abertos.length + '</b></div></div>';
   h += '<div class="pd-chips">' + [['todos', 'Todos'], ['aberto', 'Em aberto'], ['fat', 'Faturados'], ['canc', 'Cancelados']].map(function (x) { return '<button class="pd-chip' + (f === x[0] ? ' on' : '') + '" data-pdfs="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   if (!vis.length) h += '<div class="pd-empty">Nenhum pedido aqui.</div>';
@@ -298,7 +301,7 @@ async function escolherLoja(id) {
       P.loja = guard[id] || { conta: c, novo: !(c && c.cliente), condicoes: null, pos_venda: c && c.cliente ? { n_pedidos: null, ultimo_pedido: c.cliente.ultimo_pedido } : null, ultima_nf: null, ultimo_pedido: null };
     }
     await carregarCatalogo(online());
-    if (gestor() && !(P.vendedores && P.vendedores.length)) await carregarVendedores();
+    if ((gestor() || P.sup) && !(P.vendedores && P.vendedores.length)) await carregarVendedores();
   } catch (e) { CTX.toast(e.message, true); return telaLoja(); }
   var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
   telaFicha();
@@ -529,7 +532,7 @@ function textoPag(ped) { return ped.forma ? ped.forma + (ped.prazo ? ' ' + ped.p
 // v5.17: prazo negociado ("Outro"): limite por vendedor (perfis.prazo_livre_max_dias); o banco confere de novo
 function normPrazo(s) { return String(s || '').replace(/dias?/ig, '').trim().replace(/[\s,;\-]+/g, '/').replace(/^\/+|\/+$/g, ''); }
 function diasPrazo(s) { if (!/^\d{1,3}(\/\d{1,3})*$/.test(s || '')) return null; return s.split('/').map(Number); }
-function limitePrazo() { if (gestor()) return 'gestor'; var m = P.lims || {}; var n = (P.ped && P.ped.vendedor) || D().me; return m[n] || null; }
+function limitePrazo() { if (gestor()) return 'gestor'; var n = (P.ped && P.ped.vendedor) || D().me; var v = (P.vendedores || []).filter(function (x) { return x.nome === n; })[0]; if (v) return v.prazo_livre_max_dias || null; var m = P.lims || {}; return m[n] || null; }
 async function carregarLims() { try { var r = q(await CTX.sb.from('perfis').select('nome,prazo_livre_max_dias')); var m = {}; (r || []).forEach(function (x) { m[x.nome] = x.prazo_livre_max_dias; }); P.lims = m; } catch (e) { P.lims = {}; } }
 function tetoDesc() { var c = P.loja.condicoes || {}; return c.desconto_max != null ? Number(c.desconto_max) : Number(P.cat.cfg.teto_desconto || 0); }
 function telaRevisar() {
@@ -550,9 +553,10 @@ function telaRevisar() {
   var teto = tetoDesc(), formas = formasApp(), sv = soAVista();
   if (ped.forma && formas.indexOf(ped.forma) < 0) ped.forma = '';
   if (!aPrazo(ped.forma) || sv) ped.prazo = '';
-  if (gestor()) {
+  if (escolheVend()) {
     var vs = P.vendedores || [];
-    h += '<div class="pd-lbl">Vendedor do pedido</div><div class="pd-chips">' + vs.map(function (v) { return '<button class="pd-chip' + (ped.vendedor === v.nome ? ' on' : '') + '" data-pdven="' + esc(v.nome) + '">' + esc(v.nome) + '</button>'; }).join('') + '</div>';
+    if (!gestor() && !ped.vendedor) ped.vendedor = D().me;
+    h += '<div class="pd-lbl">' + (gestor() ? 'Vendedor do pedido' : 'Pedido em nome de') + '</div><div class="pd-chips">' + vs.map(function (v) { return '<button class="pd-chip' + (ped.vendedor === v.nome ? ' on' : '') + '" data-pdven="' + esc(v.nome) + '">' + esc(v.nome === D().me ? v.nome + ' (você)' : v.nome) + (v.papel === 'representante' ? ' · rep.' : '') + '</button>'; }).join('') + '</div>';
     if (!ped.vendedor) h += '<p class="pd-mini">Escolha quem tirou o pedido: é o vendedor que vai para o Tiny (comissão).</p>';
   }
   h += '<div class="pd-lbl">Forma de pagamento</div><div class="pd-chips">' + formas.map(function (f) { return '<button class="pd-chip' + (ped.forma === f ? ' on' : '') + '" data-pdpag="' + esc(f) + '">' + esc(f) + '</button>'; }).join('') + '</div>';
@@ -564,7 +568,7 @@ function telaRevisar() {
     if (livre && !sv) {
       var lim = limitePrazo();
       h += '<div class="pd-row2"><input class="pd-in" id="pdPrazo" inputmode="numeric" style="flex:1;min-width:0;max-width:none" value="' + esc(ped.prazo || '') + '" placeholder="ex.: 15/30/45/60/75/90"><span>dias</span></div>' +
-        '<p class="pd-mini">Dias de cada parcela, separados por barra. ' + (lim === 'gestor' ? 'Gestor: sem limite.' : lim ? 'Seu limite: até <b>' + lim + ' dias</b> na última parcela, sem liberação.' : 'Prazo negociado vai para liberação do gestor.') + '</p>';
+        '<p class="pd-mini">Dias de cada parcela, separados por barra. ' + (lim === 'gestor' ? 'Gestor: sem limite.' : lim ? ((ped.vendedor && ped.vendedor !== D().me) ? 'Limite de ' + esc(ped.vendedor) : 'Seu limite') + ': até <b>' + lim + ' dias</b> na última parcela, sem liberação.' : 'Prazo negociado vai para liberação do gestor.') + '</p>';
       var dd = diasPrazo(ped.prazo);
       if (dd && lim !== 'gestor' && (!lim || dd[dd.length - 1] > lim)) h += '<div class="pd-warn">Este prazo vai para liberação do gestor antes de seguir.</div>';
     }
@@ -583,7 +587,7 @@ function telaRevisar() {
     '<div class="row"><span>Entrega</span><b>' + (ped.entrega === 'FOB' ? 'FOB' : t.frete ? brl(t.frete) : 'sem custo') + '</b></div>' +
     '<div class="row big"><span>TOTAL</span><span>' + brl(t.total) + '</span></div></div>';
   h += '<div class="pd-bar"><button class="pd-btn sec" data-pd="voltarProdutos">‹ Produtos</button><button class="pd-btn sec" data-pd="rascunho">Rascunho</button><button class="pd-btn sec" data-pd="orcamento"' + (t.pecas ? '' : ' disabled') + '>Orçamento</button></div>';
-  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.forma ? ' · ' + esc(textoPag(ped)) : ' · escolha o pagamento') + '</small></div><button class="pd-btn" data-pd="enviar"' + (ped.forma && t.pecas && (!gestor() || ped.vendedor) ? '' : ' disabled') + '>Enviar pedido</button>');
+  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.forma ? ' · ' + esc(textoPag(ped)) : ' · escolha o pagamento') + '</small></div><button class="pd-btn" data-pd="enviar"' + (ped.forma && t.pecas && (!escolheVend() || ped.vendedor) ? '' : ' disabled') + '>Enviar pedido</button>');
   pintar(h);
   ['pdFrete', 'pdDesc', 'pdObs', 'pdObsI', 'pdPrazo'].forEach(function (id) {
     var el = document.getElementById(id); if (!el) return;
@@ -604,7 +608,7 @@ function lerRevisar() {
 /* ---------- 4. enviar ---------- */
 function corpo(acao) {
   var ped = P.ped;
-  return { id: ped.id || null, origem_local: ped.origem_local, conta_id: ped.conta_id, forma: ped.forma || '', prazo: ped.prazo || '', pagamento: textoPag(ped), vendedor: gestor() ? (ped.vendedor || '') : '', entrega: ped.entrega,
+  return { id: ped.id || null, origem_local: ped.origem_local, conta_id: ped.conta_id, forma: ped.forma || '', prazo: ped.prazo || '', pagamento: textoPag(ped), vendedor: escolheVend() ? (ped.vendedor || '') : '', entrega: ped.entrega,
     valor_frete: ped.entrega === 'Entrega Indião' ? ped.valor_frete : 0, desconto_pct: ped.desconto_pct, obs: ped.obs, obs_interna: ped.obs_interna, acao: acao,
     itens: Object.keys(ped.itens).map(function (s) { return { sku: s, qtd: ped.itens[s] }; }) };
 }
@@ -712,17 +716,17 @@ async function abrirPedido(id) {
       (Number(p.desconto_valor) ? '<div class="row"><span>Desconto (' + p.desconto_pct + '%)</span><b>− ' + brl(p.desconto_valor) + '</b></div>' : '') +
       '<div class="row big"><span>TOTAL</span><span>' + brl(p.total) + '</span></div></div>';
     if (gestor() && p.status === 'aguardando_liberacao') h += '<button class="pd-btn full" data-pd="liberar">Liberar este pedido</button>';
-    if (p.status === 'orcamento' && (gestor() || p.vendedor === D().me)) h += '<button class="pd-btn full" data-pd="converter">Transformar em pedido</button>';
-    if ((['rascunho', 'orcamento', 'aguardando_liberacao', 'erro'].indexOf(p.status) >= 0 || (p.status === 'aprovado' && !p.tiny_id)) && (gestor() || p.vendedor === D().me)) h += '<button class="pd-btn sec full" data-pd="editar">Editar</button>';
+    if (p.status === 'orcamento' && podeMexer(p)) h += '<button class="pd-btn full" data-pd="converter">Transformar em pedido</button>';
+    if ((['rascunho', 'orcamento', 'aguardando_liberacao', 'erro'].indexOf(p.status) >= 0 || (p.status === 'aprovado' && !p.tiny_id)) && podeMexer(p)) h += '<button class="pd-btn sec full" data-pd="editar">Editar</button>';
     if (p.status !== 'rascunho' && p.status !== 'cancelado') h += '<button class="pd-btn wa full" data-pd="compartilhar">Mandar PDF no WhatsApp</button><button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>';
-    if (['rascunho', 'orcamento', 'aguardando_liberacao', 'aprovado', 'erro'].indexOf(p.status) >= 0 && (gestor() || p.vendedor === D().me)) h += '<button class="pd-btn sec full" data-pd="cancelar">' + (p.status === 'orcamento' ? 'Cancelar orçamento' : 'Cancelar pedido') + '</button>';
+    if (['rascunho', 'orcamento', 'aguardando_liberacao', 'aprovado', 'erro'].indexOf(p.status) >= 0 && podeMexer(p)) h += '<button class="pd-btn sec full" data-pd="cancelar">' + (p.status === 'orcamento' ? 'Cancelar orçamento' : 'Cancelar pedido') + '</button>';
     h += '<button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
     P.tela = 'ver'; pintar(h);
   } catch (e) { CTX.toast(e.message, true); }
 }
 async function editarPedido() {
   var p = P.res;
-  try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); await carregarCatalogo(true); if (gestor() && !(P.vendedores && P.vendedores.length)) await carregarVendedores(); } catch (e) { CTX.toast(e.message, true); return; }
+  try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); await carregarCatalogo(true); if ((gestor() || P.sup) && !(P.vendedores && P.vendedores.length)) await carregarVendedores(); } catch (e) { CTX.toast(e.message, true); return; }
   P.ped = { id: p.id, origem_local: p.origem_local || uid(), conta_id: p.conta_id, itens: {}, forma: p.forma || '', prazo: p.prazo || '', vendedor: p.vendedor || '', entrega: p.entrega, valor_frete: Number(p.valor_frete) || 0, desconto_pct: Number(p.desconto_pct) || 0, obs: p.obs || '', obs_interna: p.obs_interna || '', eraOrcamento: p.status === 'orcamento' };
   (p.itens || []).forEach(function (i) { P.ped.itens[i.sku] = i.qtd; });
   salvarLocal(); telaRevisar();
@@ -1146,7 +1150,7 @@ function onBlur(e) { if (e.target.dataset && e.target.dataset.pdi) pintarMatriz(
 /* ---------- entrada ---------- */
 export function initPedidos(ctx) {
   CTX = ctx;
-  try { CTX.sb.from('perfis').select('nome,supervisor').then(function (r) { var eu = ((r && r.data) || []).filter(function (x) { return x.nome === (CTX.D() || {}).me; })[0]; P.sup = !!(eu && eu.supervisor); lsSet('pd_sup_v1', P.sup); }, function () { P.sup = lsGet('pd_sup_v1', false); }); } catch (e) { P.sup = lsGet('pd_sup_v1', false); }
+  try { CTX.sb.from('perfis').select('nome,supervisor').then(function (r) { var eu = ((r && r.data) || []).filter(function (x) { return x.nome === (CTX.D() || {}).me; })[0]; P.sup = !!(eu && eu.supervisor); lsSet('pd_sup_v1', P.sup); if (P.sup) carregarVendedores(); }, function () { P.sup = lsGet('pd_sup_v1', false); }); } catch (e) { P.sup = lsGet('pd_sup_v1', false); }
   // v5.19: erro de rede vira aviso simples (o iPhone diz "Load failed")
   var t0 = ctx.toast; ctx.toast = function (m, err) { if (err && erroRede(m)) m = 'Sem internet agora. O que está guardado no celular continua funcionando.'; t0(m, err); };
   document.addEventListener('click', onClick);
