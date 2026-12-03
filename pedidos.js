@@ -117,7 +117,16 @@ async function carregarContas() {
   lsSet('pd_contas_v1', P.contas);
   return P.contas;
 }
-async function carregarLista() { P.lista = q(await CTX.sb.rpc('pedidos_lista', { p_limite: 200 })) || []; }
+async function carregarLista() { P.lista = q(await CTX.sb.rpc('pedidos_lista', { p_limite: 200 })) || []; guardarOrcamentos(); }
+// v5.32: detalhe dos pedidos abertos neste celular (pd_det_v1); os orçamentos em aberto são baixados com a lista, para virar pedido sem internet
+var LS_DET = 'pd_det_v1';
+function guardarDet(p) { if (!p || !p.id) return; var m = lsGet(LS_DET, {}); m[p.id] = p; var ks = Object.keys(m); if (ks.length > 60) delete m[ks[0]]; lsSet(LS_DET, m); }
+async function guardarOrcamentos() {
+  try {
+    var m = lsGet(LS_DET, {}), alvo = (P.lista || []).filter(function (p) { return p.status === 'orcamento' && (!m[p.id] || m[p.id].total !== p.total || m[p.id].status !== p.status); }).slice(0, 15);
+    for (var i = 0; i < alvo.length; i++) guardarDet(q(await CTX.sb.rpc('pedido_json', { p_id: alvo[i].id })));
+  } catch (e) { /* tenta na próxima lista */ }
+}
 
 /* ---------- carrinho ---------- */
 function novoCarrinho(loja) {
@@ -688,7 +697,20 @@ function telaPendente(loc, primeira, item) {
     '<button class="pd-btn sec full" data-pd="whatsTexto">Mandar só a mensagem</button>' +
     '<button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>') +
     '<button class="pd-btn sec full" data-pd="voltarLista">Ver pedidos</button>';
+  if (orc && !err && !loc.semPdf) h += rodape('<div class="tt"><b>' + brl(loc.total) + '</b><small>Lojista confirmou?</small></div><button class="pd-btn" data-pd="converterFila">Transformar em pedido ›</button>');
   pintar(h);
+}
+// v5.32: orçamento que ainda está no celular vira pedido (mesmo número local: substitui o orçamento na fila)
+async function converterDaFila() {
+  var oid = P.filaItem ? P.filaItem.origem_local : (P.res && P.res.origem_local);
+  var it = lsGet('pd_fila_v1', []).filter(function (x) { return x.origem_local === oid; })[0];
+  if (!it) { CTX.toast('Este orçamento já subiu para o sistema. Abra em Pedidos.', true); return telaLista(); }
+  await escolherLoja(it.conta_id);
+  if (!P.loja || !P.loja.conta) return;
+  P.ped = { id: null, origem_local: it.origem_local, conta_id: it.conta_id, itens: {}, forma: it.forma || '', prazo: it.prazo || '', vendedor: it.vendedor || '', entrega: it.entrega || 'FOB',
+    valor_frete: Number(it.valor_frete) || 0, desconto_pct: Number(it.desconto_pct) || 0, obs: it.obs || '', obs_interna: it.obs_interna || '', eraOrcamento: true };
+  (it.itens || []).forEach(function (x) { if (x.qtd > 0) P.ped.itens[x.sku] = x.qtd; });
+  salvarLocal(); telaRevisar();
 }
 function naFila(acao, comRede) {
     var loc = acao !== 'rascunho' ? pedidoLocal(acao) : null, item = corpo(acao); if (loc) item._local = loc;
@@ -712,7 +734,8 @@ async function salvar(acao) {
   var bt = document.querySelector('[data-pd="' + acao + '"]'); if (bt) { bt.disabled = true; bt.textContent = acao === 'enviar' ? 'Enviando…' : 'Salvando…'; }
   try {
     var r = q(await CTX.sb.rpc('pedido_salvar', { p: corpo(acao) }));
-    P.ped.id = r.id; P.res = r;
+    P.ped.id = r.id; P.res = r; guardarDet(r);
+    if (lsGet('pd_fila_v1', []).some(function (x) { return x.origem_local === P.ped.origem_local; })) tirarDaFila(P.ped.origem_local);
     if (acao === 'enviar') {
       localStorage.removeItem(LS_RASC);
       // pedido dentro da política: segue sozinho para o Tiny quando o envio automático estiver ligado (b2b_config.envio_tiny_ativo)
@@ -789,9 +812,13 @@ function telaFim(p) {
 }
 async function abrirPedido(id) {
   try {
-    var p = q(await CTX.sb.rpc('pedido_json', { p_id: id }));
+    var p = null;
+    if (online()) { try { p = q(await CTX.sb.rpc('pedido_json', { p_id: id })); guardarDet(p); } catch (x) { if (!erroRede(x)) throw x; } }
+    if (!p) p = lsGet(LS_DET, {})[id];
+    if (!p) throw new Error('Sem internet: este pedido ainda não foi aberto neste celular. Abra uma vez com internet.');
     P.res = p; await carregarCatalogo();
     var h = '<h2>' + (p.status === 'orcamento' ? 'Orçamento ' : 'Pedido ') + esc(cod(p)) + '</h2><p class="sub">' + esc(p.loja) + ' · <span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></p>';
+    if (!online()) h += '<div class="pd-net">Sem internet: cópia guardada no celular.' + (p.status === 'orcamento' ? ' Dá para transformar em pedido; ele sobe quando a internet voltar.' : '') + '</div>';
     if (p.motivos && p.motivos.length && p.status === 'aguardando_liberacao') h += '<div class="pd-warn">' + p.motivos.map(esc).join('<br>') + '</div>';
     if (p.status === 'orcamento') h += '<div class="pd-net">Válido até <b>' + br(p.validade) + '</b>.' + (p.motivos && p.motivos.length ? ' Ao virar pedido, vai para liberação: ' + p.motivos.map(esc).join('; ') + '.' : '') + '</div>';
     if (p.tiny_erro) h += '<div class="pd-warn">' + esc(p.tiny_erro) + '</div>';
@@ -814,9 +841,21 @@ async function abrirPedido(id) {
     P.tela = 'ver'; pintar(h);
   } catch (e) { CTX.toast(e.message, true); }
 }
+// v5.32: loja sem internet = a cópia do celular (pd_lojas_v1) ou o resumo da carteira
+function lojaGuardada(id, p) {
+  var g = lsGet('pd_lojas_v1', {})[id]; if (g) return g;
+  var c = (P.contas || lsGet('pd_contas_v1', []) || []).filter(function (x) { return x.id === id; })[0] || { id: id, nome: (p && p.loja) || 'Loja', cidade: p && p.cidade, uf: p && p.uf, cnpj: p && p.cnpj };
+  return { conta: c, novo: !(c && c.cliente), condicoes: null, pos_venda: c && c.cliente ? { n_pedidos: null, ultimo_pedido: c.cliente.ultimo_pedido } : null, ultima_nf: null, ultimo_pedido: null };
+}
 async function editarPedido() {
   var p = P.res;
-  try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); await carregarCatalogo(true); if ((gestor() || P.sup) && !(P.vendedores && P.vendedores.length)) await carregarVendedores(); } catch (e) { CTX.toast(e.message, true); return; }
+  try {
+    P.loja = null;
+    if (online()) { try { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: p.conta_id })); } catch (x) { if (!erroRede(x)) throw x; } }
+    if (!P.loja) P.loja = lojaGuardada(p.conta_id, p);
+    await carregarCatalogo(online());
+    if ((gestor() || P.sup) && !(P.vendedores && P.vendedores.length)) await carregarVendedores();
+  } catch (e) { CTX.toast(e.message, true); return; }
   P.ped = { id: p.id, origem_local: p.origem_local || uid(), conta_id: p.conta_id, itens: {}, forma: p.forma || '', prazo: p.prazo || '', vendedor: p.vendedor || '', entrega: p.entrega, valor_frete: Number(p.valor_frete) || 0, desconto_pct: Number(p.desconto_pct) || 0, obs: p.obs || '', obs_interna: p.obs_interna || '', eraOrcamento: p.status === 'orcamento' };
   (p.itens || []).forEach(function (i) { P.ped.itens[i.sku] = i.qtd; });
   salvarLocal(); telaRevisar();
@@ -832,6 +871,7 @@ async function carregarH2P() {
   if (!window.html2canvas) await carregarScript(LIBS_PDF[0]);
   if (!(window.jspdf && window.jspdf.jsPDF)) await carregarScript(LIBS_PDF[1]);
 }
+function chavePix() { return ((P.cat && P.cat.cfg) || {}).chave_pix || '61168071000192'; }
 function htmlPdf(p) {
   var grupos = {};
   (p.itens || []).forEach(function (i) { var k = i.sku_base + '|' + (i.cor || ''); (grupos[k] = grupos[k] || []).push(i); });
@@ -850,7 +890,8 @@ function htmlPdf(p) {
     '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">' + (p.status === 'orcamento' ? 'ORÇAMENTO DE ATACADO' : 'PEDIDO DE ATACADO') + '</div><div>' + esc(cod(p)) + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div></div></div>' +
     '<div style="height:2mm;background:#BD5535"></div>' +
     '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.razao_social && p.razao_social.toLowerCase() !== String(p.loja || '').toLowerCase() ? esc(p.razao_social) + '<br>' : '') + (p.cnpj ? (String(p.cnpj).replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
-    '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) + '</div></div>' +
+    '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) +
+      '<br>Chave Pix (CNPJ): <b>' + esc(chavePix()) + '</b> · Indião Store Ltda</div></div>' +
     '<table style="width:100%;border-collapse:collapse"><tr><th style="' + th + '"></th><th style="' + th + '">Produto</th>' + tams.map(function (t) { return '<th style="' + th + ';text-align:center">' + t + '</th>'; }).join('') + '<th style="' + th + ';text-align:right">Pç</th><th style="' + th + ';text-align:right">Preço</th><th style="' + th + ';text-align:right">Subtotal</th></tr>' + linhas + '</table>' +
     '<div style="display:flex;justify-content:space-between;gap:6mm;margin-top:4mm"><div style="flex:1;color:#6b5a54;font-size:8pt">' + (p.pendente ? '<b>Emitido sem internet:</b> o número do pedido sai quando o vendedor sincronizar.<br>' : '') + (p.obs ? '<b>Observação:</b> ' + esc(p.obs) + '<br>' : '') + 'Grade sugerida: 1P · 2M · 2G · 1GG · 1G1 (7 peças).</div>' +
     '<div style="width:65mm"><div style="display:flex;justify-content:space-between">Peças<b>' + p.pecas + '</b></div><div style="display:flex;justify-content:space-between">Subtotal<b>' + brl(p.subtotal) + '</b></div>' +
@@ -1221,6 +1262,7 @@ function onClick(e) {
     case 'filaCorrigir': corrigirDaFila(P.filaItem); break;
     case 'editar': editarPedido(); break;
     case 'converter': editarPedido(); break;
+    case 'converterFila': converterDaFila(); break;
     case 'precos': telaPrecos(); break;
     case 'tabelaPdf': exportarTabela(); break;
     case 'vendas': if (P.vendas && P.tela === 'venda') pintarVendas(); else telaVendas(); break;
