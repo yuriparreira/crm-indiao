@@ -6,7 +6,7 @@ var P = { tela: 'lista', filtro: 'abertos' };
 var ORDEM_TAM = ['PP', 'P', 'M', 'G', 'GG', 'G1', 'G2', 'G3', 'XG', 'Único'];
 var GRADE_PADRAO = { P: 1, M: 2, G: 2, GG: 1, G1: 1 };
 var PORTAL = 'https://lojistas.indiaostore.com.br/';
-var ST = { rascunho: 'Rascunho', orcamento: 'Orçamento', aguardando_liberacao: 'Aguardando liberação', aprovado: 'Aprovado', no_tiny: 'No Tiny', faturado: 'Faturado', cancelado: 'Cancelado', erro: 'Precisa de atenção' };
+var ST = { rascunho: 'Rascunho', orcamento: 'Orçamento', pendente: 'Aguardando internet', aguardando_liberacao: 'Aguardando liberação', aprovado: 'Aprovado', no_tiny: 'No Tiny', faturado: 'Faturado', cancelado: 'Cancelado', erro: 'Precisa de atenção' };
 var ICO_AT = {
   loja: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-4h4v4"/></svg>',
   pdf: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="M9 15l3 3 3-3"/></svg>',
@@ -179,7 +179,12 @@ async function telaLista() {
   var nLib = (P.lista || []).filter(function (p) { return p.status === 'aguardando_liberacao'; }).length;
   var h = '<h2>Pedidos</h2>' + abasPedidos('app');
   var fila = lsGet('pd_fila_v1', []);
-  if (fila.length) h += '<div class="pd-net"><b>' + fila.length + ' pedido(s) esperando envio</b> neste celular. Eles saem quando a internet voltar com o app aberto.</div>';
+  if (fila.length) {
+    h += '<div class="pd-lbl">No celular · aguardando internet (' + fila.length + ')</div>';
+    h += fila.map(function (x) { var L = x._local || {}; var nome = L.loja || ((P.contas || lsGet('pd_contas_v1', []) || []).filter(function (c) { return c.id === x.conta_id; })[0] || {}).nome || 'Loja';
+      return '<button class="pd-card" data-pdq="' + esc(x.origem_local) + '"><div class="l1"><b>' + (x.acao === 'orcamento' ? 'Orçamento' : x.acao === 'rascunho' ? 'Rascunho' : 'Pedido') + ' · ' + esc(nome) + '</b><span class="pd-st pendente">Aguardando internet</span></div>' +
+        '<div class="l2">' + (L.pecas ? L.pecas + ' peças · <b>' + brl(L.total) + '</b>' : '') + (L.pagamento && L.pagamento !== '—' ? ' · ' + esc(L.pagamento) : '') + (L.criado_em ? ' · ' + br(L.criado_em) : '') + '</div></button>'; }).join('');
+  }
   if (r && r.ped && r.loja) h += '<div class="pd-warn">Você tem um pedido não enviado para <b>' + esc(r.loja.conta.nome) + '</b>. <button class="pd-btn sec" data-pd="continuar" style="margin-top:8px;width:100%">Continuar esse pedido</button></div>';
   h += '<div class="pd-chips">' +
     [['abertos', 'Em aberto'], ['liberar', 'Aguardando liberação' + (nLib ? ' (' + nLib + ')' : '')], ['todos', 'Todos']].map(function (f) { return '<button class="pd-chip' + (fil === f[0] ? ' on' : '') + '" data-pdf="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
@@ -555,7 +560,7 @@ function telaRevisar() {
   if (!aPrazo(ped.forma) || sv) ped.prazo = '';
   if (escolheVend()) {
     var vs = P.vendedores || [];
-    if (!gestor() && !ped.vendedor) ped.vendedor = D().me;
+    if ((!gestor() || !vs.length) && !ped.vendedor) ped.vendedor = D().me;
     h += '<div class="pd-lbl">' + (gestor() ? 'Vendedor do pedido' : 'Pedido em nome de') + '</div><div class="pd-chips">' + vs.map(function (v) { return '<button class="pd-chip' + (ped.vendedor === v.nome ? ' on' : '') + '" data-pdven="' + esc(v.nome) + '">' + esc(v.nome === D().me ? v.nome + ' (você)' : v.nome) + (v.papel === 'representante' ? ' · rep.' : '') + '</button>'; }).join('') + '</div>';
     if (!ped.vendedor) h += '<p class="pd-mini">Escolha quem tirou o pedido: é o vendedor que vai para o Tiny (comissão).</p>';
   }
@@ -587,7 +592,7 @@ function telaRevisar() {
     '<div class="row"><span>Entrega</span><b>' + (ped.entrega === 'FOB' ? 'FOB' : t.frete ? brl(t.frete) : 'sem custo') + '</b></div>' +
     '<div class="row big"><span>TOTAL</span><span>' + brl(t.total) + '</span></div></div>';
   h += '<div class="pd-bar"><button class="pd-btn sec" data-pd="voltarProdutos">‹ Produtos</button><button class="pd-btn sec" data-pd="rascunho">Rascunho</button><button class="pd-btn sec" data-pd="orcamento"' + (t.pecas ? '' : ' disabled') + '>Orçamento</button></div>';
-  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.forma ? ' · ' + esc(textoPag(ped)) : ' · escolha o pagamento') + '</small></div><button class="pd-btn" data-pd="enviar"' + (ped.forma && t.pecas && (!escolheVend() || ped.vendedor) ? '' : ' disabled') + '>Enviar pedido</button>');
+  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.forma ? ' · ' + esc(textoPag(ped)) : ' · escolha o pagamento') + '</small></div><button class="pd-btn" data-pd="enviar"' + (ped.forma && t.pecas && (!escolheVend() || ped.vendedor || !online()) ? '' : ' disabled') + '>Enviar pedido</button>');
   pintar(h);
   ['pdFrete', 'pdDesc', 'pdObs', 'pdObsI', 'pdPrazo'].forEach(function (id) {
     var el = document.getElementById(id); if (!el) return;
@@ -612,8 +617,35 @@ function corpo(acao) {
     valor_frete: ped.entrega === 'Entrega Indião' ? ped.valor_frete : 0, desconto_pct: ped.desconto_pct, obs: ped.obs, obs_interna: ped.obs_interna, acao: acao,
     itens: Object.keys(ped.itens).map(function (s) { return { sku: s, qtd: ped.itens[s] }; }) };
 }
+// v5.24: pedido/orçamento montado no celular (sem internet): os mesmos dados do PDF, com número provisório
+function pedidoLocal(acao) {
+  var ped = P.ped, t = totais(), cfg = (P.cat && P.cat.cfg) || {}, c = (P.loja && P.loja.conta) || {};
+  var itens = Object.keys(ped.itens).filter(function (k) { return ped.itens[k] > 0; }).map(function (k) {
+    var l = linhaSku(k) || {}; return { sku: k, sku_base: l.sku_base || k.split('-')[0], cor: l.cor || '', tamanho: l.tamanho || '', qtd: ped.itens[k], preco: precoSku(k) || 0 };
+  });
+  var hoje = new Date(), val = new Date(hoje.getTime() + (Number(cfg.validade_dias) || 7) * 864e5);
+  return { id: null, origem_local: ped.origem_local, codigo: 'Nº provisório', pendente: true, acao: acao, status: acao === 'orcamento' ? 'orcamento' : 'pendente',
+    criado_em: hoje.toISOString(), validade: val.toLocaleDateString('sv-SE'), conta_id: ped.conta_id, loja: c.nome || '', razao_social: c.razao_social || '', cnpj: c.cnpj || '', whatsapp: c.whatsapp || '',
+    cidade: c.cidade || '', uf: c.uf || '', forma: ped.forma, prazo: ped.prazo, pagamento: textoPag(ped) || '—', entrega: ped.entrega, valor_frete: t.frete,
+    desconto_pct: ped.desconto_pct || 0, desconto_valor: t.desc, subtotal: t.sub, total: t.total, pecas: t.pecas, vendedor: ped.vendedor || D().me, obs: ped.obs || '', itens: itens };
+}
+function telaPendente(loc, primeira) {
+  P.res = loc; P.tela = primeira ? 'fim' : 'ver';
+  var orc = loc.status === 'orcamento';
+  var h = (primeira ? passos(4) : '') + '<h2>' + (orc ? 'Orçamento' : 'Pedido') + ' salvo no celular</h2>' +
+    '<div class="pd-net"><b>Pendente de sincronização.</b> ' + esc(loc.loja) + ' · ' + loc.pecas + ' peças · ' + brl(loc.total) + '. ' +
+    'Ele sobe sozinho quando a internet voltar (com o app aberto) e aí ganha o número FV. Você já pode mandar o PDF ao lojista.</div>' +
+    '<div class="pd-tot"><div class="row"><span>Pagamento</span><b>' + esc(loc.pagamento) + '</b></div><div class="row"><span>Válido até</span><b>' + br(loc.validade) + '</b></div><div class="row big"><span>TOTAL</span><span>' + brl(loc.total) + '</span></div></div>' +
+    '<button class="pd-btn wa full" data-pd="compartilhar">Mandar PDF no WhatsApp</button>' +
+    '<button class="pd-btn sec full" data-pd="whatsTexto">Mandar só a mensagem</button>' +
+    '<button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>' +
+    '<button class="pd-btn sec full" data-pd="voltarLista">Ver pedidos</button>';
+  pintar(h);
+}
 function naFila(acao, comRede) {
-    var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(corpo(acao)); lsSet('pd_fila_v1', fila); window.dispatchEvent(new Event('crm-fila'));
+    var loc = acao !== 'rascunho' ? pedidoLocal(acao) : null, item = corpo(acao); if (loc) item._local = loc;
+    var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(item); lsSet('pd_fila_v1', fila); window.dispatchEvent(new Event('crm-fila'));
+    if (loc && !comRede) { localStorage.removeItem(LS_RASC); P.ped = null; return telaPendente(loc, true); }
     if (acao === 'enviar') {
       localStorage.removeItem(LS_RASC); P.tela = 'fim';
       pintar(passos(4) + '<h2>' + (comRede ? 'Pedido enviado com a loja nova' : 'Pedido salvo no celular') + '</h2><div class="pd-net">' + (comRede ? 'A loja nova e o pedido foram enviados juntos. Confira em Pedidos.</div>' : '<b>Sem internet agora.</b> O pedido de ' + esc(P.loja.conta.nome) + ' (' + totais().pecas + ' peças, ' + brl(totais().total) + ') está guardado neste celular e é enviado sozinho quando a internet voltar com o app aberto. O PDF fica disponível depois do envio, em Pedidos.</div>') +
@@ -670,7 +702,7 @@ async function enviarFila() {
   for (var i = 0; i < fila.length; i++) {
     if (troca[fila[i].conta_id]) fila[i].conta_id = troca[fila[i].conta_id];
     if (travadas[fila[i].conta_id]) { resto.push(fila[i]); continue; }   // a loja ainda não entrou: o pedido espera
-    try { await CTX.sb.rpc('pedido_salvar', { p: fila[i] }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
+    try { var cp = Object.assign({}, fila[i]); delete cp._local; await CTX.sb.rpc('pedido_salvar', { p: cp }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
   }
   lsSet('pd_fila_v1', resto); window.dispatchEvent(new Event('crm-fila'));
   if (ok) CTX.toast(ok + ' pedido(s) salvos no celular foram enviados ✓');
@@ -678,7 +710,7 @@ async function enviarFila() {
   if (resto.length) CTX.toast(resto.length + ' pedido(s) não foram aceitos. Abra Pedidos para ver.', true);
 }
 function textoWhats(p) {
-  return 'Olá! Aqui é da Indião Store. Segue o ' + (p.status === 'orcamento' ? 'orçamento ' : 'pedido ') + cod(p) + ' da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
+  return 'Olá! Aqui é da Indião Store. Segue o ' + (p.status === 'orcamento' ? 'orçamento ' : 'pedido ') + (p.pendente ? '' : cod(p) + ' ') + 'da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
     '. Pagamento: ' + (p.pagamento || '—') + '. Entrega: ' + (p.entrega === 'FOB' ? 'FOB (frete por conta da loja)' : 'entrega Indião') +
     '. Válido até ' + br(p.validade) + (p.status === 'orcamento' ? '. Para fechar o pedido, é só responder OK.' : '. Para confirmar, é só responder OK.');
 }
@@ -762,7 +794,7 @@ function htmlPdf(p) {
     '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.razao_social && p.razao_social.toLowerCase() !== String(p.loja || '').toLowerCase() ? esc(p.razao_social) + '<br>' : '') + (p.cnpj ? (String(p.cnpj).replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
     '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) + '</div></div>' +
     '<table style="width:100%;border-collapse:collapse"><tr><th style="' + th + '"></th><th style="' + th + '">Produto</th>' + tams.map(function (t) { return '<th style="' + th + ';text-align:center">' + t + '</th>'; }).join('') + '<th style="' + th + ';text-align:right">Pç</th><th style="' + th + ';text-align:right">Preço</th><th style="' + th + ';text-align:right">Subtotal</th></tr>' + linhas + '</table>' +
-    '<div style="display:flex;justify-content:space-between;gap:6mm;margin-top:4mm"><div style="flex:1;color:#6b5a54;font-size:8pt">' + (p.obs ? '<b>Observação:</b> ' + esc(p.obs) + '<br>' : '') + 'Grade sugerida: 1P · 2M · 2G · 1GG · 1G1 (7 peças).</div>' +
+    '<div style="display:flex;justify-content:space-between;gap:6mm;margin-top:4mm"><div style="flex:1;color:#6b5a54;font-size:8pt">' + (p.pendente ? '<b>Emitido sem internet:</b> o número do pedido sai quando o vendedor sincronizar.<br>' : '') + (p.obs ? '<b>Observação:</b> ' + esc(p.obs) + '<br>' : '') + 'Grade sugerida: 1P · 2M · 2G · 1GG · 1G1 (7 peças).</div>' +
     '<div style="width:65mm"><div style="display:flex;justify-content:space-between">Peças<b>' + p.pecas + '</b></div><div style="display:flex;justify-content:space-between">Subtotal<b>' + brl(p.subtotal) + '</b></div>' +
     (Number(p.desconto_valor) ? '<div style="display:flex;justify-content:space-between">Desconto negociado (' + p.desconto_pct + '%)<b>− ' + brl(p.desconto_valor) + '</b></div>' : '') +
     (Number(p.valor_frete) ? '<div style="display:flex;justify-content:space-between">Entrega<b>' + brl(p.valor_frete) + '</b></div>' : '') +
@@ -868,9 +900,9 @@ async function compartilhar(soBaixar) {
   P.gerando = true;
   abrirEspera('Gerando o PDF do pedido'); progresso(1, 3, 'Montando o pedido…');
   try {
-    var blob = await gerarPdf(p), nome = 'Pedido-Indiao-' + cod(p).replace(/\W+/g, '') + '.pdf';
+    var blob = await gerarPdf(p), nome = (p.status === 'orcamento' ? 'Orcamento' : 'Pedido') + '-Indiao-' + (p.pendente ? String(p.loja || 'loja').normalize('NFD').replace(/[^A-Za-z0-9]+/g, '') + '-' + new Date(p.criado_em).toLocaleDateString('sv-SE') : cod(p).replace(/\W+/g, '')) + '.pdf';
     progresso(3, 3, 'Pronto');
-    entregarPdf(blob, nome, 'Pedido ' + cod(p), soBaixar ? '' : textoWhats(p), !soBaixar && !CELULAR ? whatsTexto : null);
+    entregarPdf(blob, nome, (p.status === 'orcamento' ? 'Orçamento ' : 'Pedido ') + cod(p), soBaixar ? '' : textoWhats(p), !soBaixar && !CELULAR ? whatsTexto : null);
   } catch (e) { fecharPronto(); CTX.toast(e.message || 'Não consegui gerar o PDF', true); } finally { P.gerando = false; }
 }
 function whatsTexto() {
@@ -1084,7 +1116,7 @@ async function salvarCond() {
 
 /* ---------- eventos ---------- */
 function onClick(e) {
-  var t = e.target.closest('[data-pdtv],[data-pdfv],[data-pdfs],[data-pd],[data-pdf],[data-pdl],[data-pdp],[data-pdm],[data-pdg],[data-pdpag],[data-pdpz],[data-pdven],[data-pdent],[data-pdo],[data-pdcc]');
+  var t = e.target.closest('[data-pdtv],[data-pdq],[data-pdfv],[data-pdfs],[data-pd],[data-pdf],[data-pdl],[data-pdp],[data-pdm],[data-pdg],[data-pdpag],[data-pdpz],[data-pdven],[data-pdent],[data-pdo],[data-pdcc]');
   if (!t || !(root() && (root().contains(t) || (document.getElementById('pdOv') || { contains: function () { return false; } }).contains(t)))) return;
   var d = t.dataset;
   if (d.pdf) { P.filtro = d.pdf; telaLista(); return; }
@@ -1093,6 +1125,7 @@ function onClick(e) {
   if (d.pdfs) { P.fSit = d.pdfs; pintarVendas(); return; }
   if (d.pdl) { escolherLoja(d.pdl); return; }
   if (d.pdo) { abrirPedido(d.pdo); return; }
+  if (d.pdq) { var it = lsGet('pd_fila_v1', []).filter(function (x) { return x.origem_local === d.pdq; })[0]; if (it && it._local) telaPendente(it._local, false); else if (it) CTX.toast('Guardado no celular: sobe quando a internet voltar.'); else telaLista(); return; }
   if (d.pdp) { if (P.tela === 'revisar') lerRevisar(); abrirMatriz(d.pdp); return; }
   if (d.pdm) { setQtd(d.sku, (P.ped.itens[d.sku] || 0) + (d.pdm === '+' ? 1 : -1)); pintarMatriz(); return; }
   if (d.pdg) { aplicarGrade(d.pdg); pintarMatriz(); return; }
