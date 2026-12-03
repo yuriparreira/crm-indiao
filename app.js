@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.8';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.9';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -27,6 +27,8 @@ function titHtml(p) {
   return '<div class="cn t-muted">Títulos a vencer: ' + money(t.aberto) + (t.proximo ? ' · próximo em ' + br(t.proximo) : '') + '</div>';
 }
 // Dados do painel (mesmo formato do bootstrap antigo). Começa vazio até o login.
+var ICON_PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+var ICON_REF = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
 var D = { me: '', admin: false, papel: '', today: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), status: [], pvStatus: [], sellers: [], origens: [], temps: [], motivos: [], ufs: [], fuTipos: [], leads: [], pv: [], prosp: null };
 
 // Mesmas chamadas do painel antigo, agora no Supabase
@@ -1241,13 +1243,24 @@ function nav() {
   if (ok.indexOf(S.tab) < 0) S.tab = 'hoje';
   var naMais = ['visitas', 'painel', 'placar', 'prosp', 'funil'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
   // v5.4: no computador o menu é uma faixa lateral com ícone e nome (como o Mercos); no celular continua embaixo
-  document.getElementById('tabsD').innerHTML = topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" title="' + t[1] + '">' + t[2] + '<span class="tl">' + t[1] + '</span>' + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('');
+  // v5.9: faixa lateral com as ações no topo (Novo pedido / Novo lead), as abas e, embaixo, quem está logado, Atualizar e Sair
+  var ped = podePedidos(D.papel) && !sdr, nomeLead = S.tab === 'prosp' || sdr ? 'Nova loja' : 'Novo lead';
+  var PAPEL = { gestor: 'Gestor', vendas: 'Vendas', sdr: 'Pré-vendas', representante: 'Representante' };
+  document.getElementById('tabsD').innerHTML =
+    '<div class="sd-acts">' + (ped ? '<button class="sd-new" data-act="newPed">' + ICON_PLUS + 'Novo pedido</button>' : '') +
+      '<button class="sd-new' + (ped ? ' sec' : '') + '" data-act="new">' + ICON_PLUS + nomeLead + '</button></div>' +
+    '<div class="sd-lbl">Menu</div>' +
+    topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" title="' + t[1] + '">' + t[2] + '<span class="tl">' + t[1] + '</span>' + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('') +
+    '<div class="sd-foot"><div class="sd-me"><span class="av">' + esc(String(D.me || '?').charAt(0).toUpperCase()) + '</span><span class="nm"><b>' + esc(D.me) + '</b><small>' + esc(PAPEL[D.papel] || D.papel) + '</small></span></div>' +
+      (D.admin ? '<label class="sd-ver">Ver a carteira de<select id="vend2"><option>Todos</option>' + D.sellers.map(function (x) { return '<option' + (S.vend === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<div class="sd-row"><button class="sd-mini" data-act="refreshD">' + ICON_REF + 'Atualizar</button><button class="sd-mini" data-act="sairApp">Sair</button></div></div>';
   var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
   var bn = document.getElementById('bnav');
   bn.style.gridTemplateColumns = baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';
   bn.classList.remove('six');
   var nd = document.getElementById('newd'); if (nd) nd.textContent = S.tab === 'prosp' || sdr ? '+ Nova loja' : '+ Novo lead';
-  bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>' + baixo.slice(2).map(bt).join('');
+  // v5.9: no celular o "+" do meio abre um pedido novo (quem tira pedido); Novo lead fica em Mais
+  bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + (ped ? '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' : '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>') + baixo.slice(2).map(bt).join('');
   document.getElementById('whoBox').innerHTML = D.admin
     ? '<select id="vend" aria-label="Vendedor"><option>Todos</option>' + D.sellers.map(function (s) { return '<option' + (S.vend === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>'
     : '<span class="chipme">' + esc(D.me) + '</span>';
@@ -1261,7 +1274,7 @@ function render() {
   v.innerHTML = S.tab === 'pedidos' ? '<div id="pedRoot"></div>' : S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() :
     S.tab === 'placar' ? viewPlacar() : S.tab === 'mais' ? viewMais() : viewHoje();
   if (S.tab === 'visitas') loadVisitas();
-  if (S.tab === 'pedidos') abrirPedidos();
+  if (S.tab === 'pedidos') { abrirPedidos(S.pedNovo); S.pedNovo = false; }
   if (S.tab === 'painel' || S.tab === 'placar') carregarInteg();
   try { history.replaceState(null, '', location.search + '#' + S.tab); } catch (e) { /* sem histórico */ }
   if (focus) { var q = document.getElementById('q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
@@ -1269,6 +1282,7 @@ function render() {
 function refresh(silent) {
   if (!LOGADO) return Promise.resolve();
   var b = document.getElementById('refresh'); b.classList.add('spin');
+  var b2 = document.querySelector('[data-act="refreshD"]'); if (b2) b2.classList.add('spin');
   return call('crmReload').then(function (nd) {
     D = nd; indexLists(); b.classList.remove('spin'); carregarMetas(); carregarTitulos().then(function () { if (S.tab === 'clientes' && !S.sheet && !(document.activeElement && document.activeElement.id === 'q')) render(); });
     if (!S.sheet && !(silent && (S.tab === 'visitas' || S.tab === 'pedidos'))) render(); else nav();
@@ -1333,6 +1347,8 @@ document.addEventListener('click', function (e) {
   switch (d.act) {
     case 'close': closeSheet(); break;
     case 'new': if (S.tab === 'prosp' || D.papel === 'sdr') openNewX(); else openNew(); break;
+    case 'newPed': closeSheet(); S.tab = 'pedidos'; S.pedNovo = true; render(); window.scrollTo(0, 0); break;
+    case 'refreshD': refresh(false); break;
     case 'saveLead': saveLead(); break;
     case 'savePV': savePV(); break;
     case 'saveX': saveX(false); break;
@@ -1347,7 +1363,7 @@ document.addEventListener('click', function (e) {
   }
 });
 document.addEventListener('change', function (e) {
-  if (e.target.id === 'vend') { S.vend = e.target.value; render(); }
+  if (e.target.id === 'vend' || e.target.id === 'vend2') { S.vend = e.target.value; render(); }
   if (e.target.dataset && e.target.dataset.datein) {
     var f = e.target.dataset.datein;
     // enquanto digita o ano (ex.: 0002), espera a data completa para não redesenhar no meio
@@ -2472,6 +2488,7 @@ function viewPlacar() {
 /* ---------- Mais ---------- */
 function viewMais() {
   var it = [];
+  if (podePedidos(D.papel) && D.papel !== 'sdr') it.push(['data-act="new"', ICON_PLUS, 'Novo lead', 'Lojista que chegou por fora do site']);
   if (podePedidos(D.papel)) it.push(['data-tab="funil"', ICON.cols, 'Funil de leads', 'Leads do site e da prospecção por etapa']);
   if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
   it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);

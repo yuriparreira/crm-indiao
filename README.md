@@ -71,3 +71,7 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - Entram os produtos com "Vende" no portal, com preço e estoque disponível. Fotos do portal. Se quem exporta é vendedor, a capa traz "Seu vendedor: nome".
 - Textos das condições em `TAB_COND` (pedidos.js), alinhados à política v2 e às regras de 02/12 (grade sugerida, sem mínimo, FOB, 7 dias). Imagens da marca em `img/tabela/` (tiradas do .pptx original).
 - Por enquanto só o gestor exporta (`TAB_VENDEDORES = false`), até o Yuri aprovar o texto das condições.
+
+## v5.9 (03/12/2026) · faixa lateral do computador e "+" do celular (Yuri)
+- Computador: a faixa lateral ganhou os botões "+ Novo pedido" (principal) e "+ Novo lead" no topo, o rótulo "Menu" sobre as abas e, embaixo, quem está logado (nome e papel), "Ver a carteira de" (gestor), Atualizar e Sair. O topo ficou só com a marca e a busca ("Buscar loja, lead ou cliente").
+- Celular: o "+" do meio abre um pedido novo (quem tira pedido: gestor, vendas, representante). "Novo lead" foi para o menu Mais. Para o SDR o "+" continua "Nova loja".

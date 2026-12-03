@@ -835,10 +835,12 @@ function reabrir() {
   if (!root()) return;
   if (P.tela === 'produtos') telaProdutos(); else if (P.tela === 'revisar') telaRevisar(); else if (P.tela === 'lista') telaLista();
 }
-export function abrirPedidos() {
+export function abrirPedidos(novo) {
   if (!root()) return;
+  if (novo) { fecharMatriz0(); P.ped = null; P.loja = null; P.busca = ''; return telaLoja(); }   // v5.9: "+" do celular / Novo pedido da faixa lateral
   if (P.tela === 'produtos' && P.ped) return telaProdutos();
   if (P.tela === 'revisar' && P.ped) return telaRevisar();
+  if (P.tela === 'loja') return telaLoja();   // re-render do app não derruba a escolha da loja
   telaLista();
 }
 export function podePedidos(papel) { return ['gestor', 'vendas', 'representante'].indexOf(papel) >= 0; }

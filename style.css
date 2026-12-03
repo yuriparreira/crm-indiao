@@ -443,3 +443,33 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
   .pd-foot{left:216px}
   .bar-top{max-width:none}
 }
+
+/* v5.9 (03/12/2026) · faixa lateral do computador: ações no topo, abas, e quem está logado embaixo; topo só com a busca */
+.who .icbtn .bl{display:none}
+@media (min-width:960px){
+  .tabs-d{padding:14px 12px 12px;gap:2px;color:var(--brown)}
+  .tabs-d .sd-acts{display:flex;flex-direction:column;gap:8px;padding:2px 0 14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+  .tabs-d button.sd-new{justify-content:center;gap:8px;background:var(--terra);color:#fff;font-family:var(--body);font-weight:700;font-size:14px;letter-spacing:0;text-transform:none;padding:11px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(189,85,53,.25)}
+  .tabs-d button.sd-new svg{display:block;width:17px;height:17px;color:currentColor}
+  .tabs-d button.sd-new:hover{background:var(--terra-d);color:#fff}
+  .tabs-d button.sd-new.sec{background:#fff;color:var(--brown);border:1px solid var(--gray);box-shadow:none}
+  .tabs-d button.sd-new.sec:hover{background:var(--gray-soft);color:var(--brown)}
+  .tabs-d .sd-lbl{font-family:var(--head);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:8px 12px 4px}
+  .tabs-d .sd-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+  .tabs-d .sd-me{display:flex;align-items:center;gap:10px;padding:0 4px}
+  .tabs-d .sd-me .av{width:36px;height:36px;border-radius:999px;background:var(--brown);color:var(--off);display:grid;place-items:center;font-family:var(--head);font-size:16px;flex:none}
+  .tabs-d .sd-me .nm{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+  .tabs-d .sd-me b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabs-d .sd-me small{font-size:12px;color:var(--muted)}
+  .tabs-d .sd-ver{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted2);font-weight:600;padding:0 4px}
+  .tabs-d .sd-ver select{font-size:14px;padding:8px 10px;border:1px solid var(--gray);border-radius:10px;background:#fff;color:var(--brown)}
+  .tabs-d .sd-row{display:flex;gap:6px}
+  .tabs-d button.sd-mini{flex:1;justify-content:center;gap:6px;font-family:var(--body);font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;padding:8px;border:1px solid var(--line);border-radius:10px;color:var(--muted2)}
+  .tabs-d button.sd-mini svg{display:block;width:15px;height:15px;color:currentColor}
+  .tabs-d button.sd-mini.spin svg{animation:spin 1s linear infinite}
+  /* topo: só a marca e a busca (as ações foram para a faixa lateral) */
+  .who .newd,.who #whoBox,.who #refresh,.who #sair{display:none}
+  .who .icbtn[data-act="busca"]{width:340px;height:38px;justify-content:flex-start;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:12px;color:var(--gray)}
+  .who .icbtn[data-act="busca"]:hover{background:rgba(248,247,249,.14);color:var(--off)}
+  .who .icbtn .bl{display:inline;font-size:14px}
+}
