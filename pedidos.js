@@ -226,7 +226,8 @@ async function telaLoja() {
   P.tela = 'loja';
   pintar(passos(1) + '<h2>Para qual loja?</h2><p class="sub">Carregando lojas…</p>');
   try { await carregarContas(); } catch (e) { CTX.toast(e.message, true); return; }
-  pintar(passos(1) + '<h2>Para qual loja?</h2><input class="pd-search" id="pdBusca" placeholder="Nome da loja, cidade ou CNPJ" autocomplete="off" value="' + esc(P.busca || '') + '"><div id="pdLojas"></div>' +
+  pintar(passos(1) + '<h2>Para qual loja?</h2><input class="pd-search" id="pdBusca" placeholder="Nome da loja, cidade ou CNPJ" autocomplete="off" value="' + esc(P.busca || '') + '">' +
+    '<button class="pd-btn sec full" data-pd="lojaNova" style="margin:0 0 12px">+ Cadastrar loja nova (busca o CNPJ na Receita)</button><div id="pdLojas"></div>' +
     '<button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>');
   listaLojas();
   var b = document.getElementById('pdBusca'); b.addEventListener('input', function () { P.busca = b.value; listaLojas(); });
@@ -247,7 +248,7 @@ function listaLojas() {
     var res = P.contas.filter(function (c) {
       return String(c.nome || '').toLowerCase().indexOf(t) >= 0 || String(c.cidade || '').toLowerCase().indexOf(t) >= 0 || (dg.length >= 4 && String(c.cnpj || '').replace(/\D/g, '').indexOf(dg) >= 0);
     }).slice(0, 40);
-    h += res.length ? cards(res) : '<div class="pd-empty">Nenhuma loja com esse nome. Confira a grafia ou cadastre a loja no CRM.</div>';
+    h += res.length ? cards(res) : '<div class="pd-empty">Nenhuma loja com esse nome ou CNPJ.<br>Confira a grafia ou toque em <b>Cadastrar loja nova</b>.</div>';
   }
   document.getElementById('pdLojas').innerHTML = h;
 }
@@ -265,6 +266,84 @@ async function escolherLoja(id) {
   } catch (e) { CTX.toast(e.message, true); return telaLoja(); }
   var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
   telaFicha();
+}
+/* ---------- 1b. loja nova: CNPJ na Receita (BrasilAPI) → CRM → Tiny (v5.11, aprovo do Yuri 03/12) ---------- */
+var NOVA_CAMPOS = [['nome', 'Nome da loja (fantasia)', ''], ['razao_social', 'Razão social', ''], ['ie', 'Inscrição estadual', 'Número ou ISENTO'], ['cep', 'CEP', ''], ['endereco', 'Endereço', 'Rua, avenida…'],
+  ['numero', 'Número', ''], ['complemento', 'Complemento', ''], ['bairro', 'Bairro', ''], ['cidade', 'Cidade', ''], ['uf', 'UF', 'SP'], ['whatsapp', 'WhatsApp da loja', '(DDD) 9…'], ['email', 'E-mail da loja', 'Dá acesso ao portal'], ['telefone', 'Telefone', '']];
+function telaLojaNova(reset) {
+  if (reset || !P.nova) { var dg0 = String(P.busca || '').replace(/\D/g, ''); P.nova = { cnpj: dg0.length === 14 ? dg0 : '', dados: {}, receita: null, msg: '' }; }
+  P.tela = 'lojaNova';
+  var N = P.nova, d = N.dados, r = N.receita;
+  if (!navigator.onLine) { pintar(passos(1) + '<h2>Loja nova</h2><div class="pd-warn">Para cadastrar uma loja nova precisa de internet (Receita e Tiny). Você pode montar o pedido de uma loja já cadastrada sem internet.</div><button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>'); return; }
+  var h = passos(1) + '<h2>Loja nova</h2><p class="sub">Digite o CNPJ: o app busca os dados na Receita. Confira, complete e salve. A loja entra no CRM e no Tiny na hora.</p>' +
+    '<div class="pd-row2" style="gap:8px"><input class="pd-in" id="nvCnpj" inputmode="numeric" placeholder="CNPJ (só números)" value="' + esc(N.cnpj) + '" style="max-width:none;flex:1"><button class="pd-btn" data-pd="buscarCnpj">Buscar</button></div>';
+  if (N.msg) h += '<div class="pd-warn">' + N.msg + '</div>';
+  if (r) {
+    h += '<div class="pd-info" style="margin-top:12px"><div class="row"><span>Situação na Receita</span><b style="color:' + (/ATIVA/i.test(r.situacao) ? 'var(--wa)' : 'var(--late)') + '">' + esc(r.situacao || '—') + '</b></div>' +
+      (r.atividade ? '<div class="row"><span>Atividade</span><span style="text-align:right">' + esc(r.atividade) + '</span></div>' : '') +
+      (r.abertura ? '<div class="row"><span>Aberta em</span><span>' + br(r.abertura) + '</span></div>' : '') + '</div>';
+    h += NOVA_CAMPOS.map(function (f) {
+      return '<div class="pd-lbl">' + f[1] + (f[0] === 'nome' ? ' *' : '') + '</div><input class="pd-in" data-nv="' + f[0] + '" value="' + esc(d[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"' + (f[0] === 'email' ? ' type="email" inputmode="email"' : f[0] === 'cep' || f[0] === 'whatsapp' || f[0] === 'telefone' ? ' inputmode="tel"' : '') + '>' +
+        (f[0] === 'email' && r.email ? '<p class="pd-mini" style="margin:4px 0 0">Na Receita: ' + esc(r.email) + ' (às vezes é o e-mail do contador; confirme com a loja)</p>' : '');
+    }).join('');
+    h += '<button class="pd-btn full" data-pd="salvarLojaNova">Salvar loja e continuar o pedido</button>';
+  }
+  h += '<button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>';
+  pintar(h);
+  var ic = document.getElementById('nvCnpj'); ic.addEventListener('input', function () { N.cnpj = ic.value; });
+  if (!r) ic.focus();
+}
+function lerNova() { document.querySelectorAll('[data-nv]').forEach(function (i) { P.nova.dados[i.dataset.nv] = i.value.trim(); }); }
+function validoCnpj(c) {
+  if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
+  var calc = function (n) { var s = 0, p = n - 7; for (var i = 0; i < n; i++) { s += +c[i] * p--; if (p < 2) p = 9; } var r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return calc(12) === +c[12] && calc(13) === +c[13];
+}
+async function buscarCnpj() {
+  var N = P.nova, c = String(document.getElementById('nvCnpj').value || '').replace(/\D/g, ''); N.cnpj = c; N.msg = '';
+  if (!validoCnpj(c)) { N.msg = 'CNPJ inválido. Confira os 14 números.'; return telaLojaNova(); }
+  var ja = (P.contas || []).filter(function (x) { return String(x.cnpj || '').replace(/\D/g, '') === c; })[0];
+  if (ja) { N.msg = 'Essa loja já está no CRM: <b>' + esc(ja.nome) + '</b>. <button class="pd-btn sec full" data-pdl="' + ja.id + '" style="margin-top:8px">Abrir ' + esc(ja.nome) + '</button>'; return telaLojaNova(); }
+  CTX.toast('Buscando na Receita…');
+  try {
+    var res = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + c);
+    if (res.status === 404) { N.msg = 'CNPJ não encontrado na Receita. Confira o número.'; return telaLojaNova(); }
+    if (!res.ok) throw new Error('A Receita não respondeu agora (' + res.status + '). Tente de novo em instantes ou preencha à mão.');
+    var j = await res.json(), tel = String(j.ddd_telefone_1 || '').replace(/\D/g, '');
+    var lg = [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(' ');
+    N.receita = { situacao: j.descricao_situacao_cadastral || '', atividade: j.cnae_fiscal_descricao || '', abertura: j.data_inicio_atividade || '', email: String(j.email || '').toLowerCase() };
+    N.dados = { nome: titulo(j.nome_fantasia || j.razao_social || ''), razao_social: j.razao_social || '', ie: '', cep: String(j.cep || '').replace(/\D/g, ''), endereco: titulo(lg), numero: j.numero || '',
+      complemento: titulo(j.complemento || ''), bairro: titulo(j.bairro || ''), cidade: titulo(j.municipio || ''), uf: j.uf || '', whatsapp: '', email: '', telefone: tel };
+    if (!/ATIVA/i.test(N.receita.situacao)) N.msg = 'Atenção: o CNPJ está <b>' + esc(N.receita.situacao || 'sem situação') + '</b> na Receita. Fale com o gestor antes de vender.';
+  } catch (e) {
+    N.msg = esc(e.message || 'Não consegui consultar a Receita.') ;
+    N.receita = N.receita || { situacao: 'não consultada', atividade: '', abertura: '', email: '' };
+  }
+  telaLojaNova();
+}
+function titulo(t) { return String(t || '').toLowerCase().replace(/(^|\s|\/|-)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); }).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, function (m) { return m.toLowerCase(); }); }
+async function salvarLojaNova() {
+  lerNova();
+  var N = P.nova, d = N.dados;
+  if (!d.nome) { CTX.toast('Informe o nome da loja', true); return; }
+  if (d.email && !/^[^@\s;,]+@[^@\s;,]+\.[^@\s;,]+$/.test(d.email)) { CTX.toast('E-mail inválido', true); return; }
+  var corpo = Object.assign({ cnpj: N.cnpj }, d);
+  try {
+    CTX.toast('Salvando a loja…');
+    var r = q(await CTX.sb.rpc('b2b_conta_nova', { p: corpo }));
+    var aviso = r.ja_existia ? 'A loja já existia no CRM; completei o cadastro.' : 'Loja cadastrada no CRM ✓';
+    try {
+      var t = await CTX.sb.functions.invoke('pedido-tiny', { body: { acao: 'contato', conta_id: r.id } });
+      var tr = t && t.data;
+      if (tr && tr.ok) aviso += tr.simular ? ' (Tiny: envio desligado, cadastra no 1º pedido)' : tr.ja_no_tiny ? ' Já estava no Tiny ✓' : ' Cadastrada no Tiny ✓';
+      else aviso += ' Tiny: vai no 1º pedido' + (tr && tr.erro ? ' (' + tr.erro + ')' : '');
+    } catch (x) { aviso += ' Tiny: vai no 1º pedido.'; }
+    CTX.toast(aviso);
+    var nova = { id: r.id, nome: r.nome, cidade: r.cidade, uf: r.uf, cnpj: r.cnpj, whatsapp: r.whatsapp, segmento: r.segmento, cliente: null };
+    P.contas = (P.contas || []).filter(function (x) { return x.id !== r.id; }).concat([nova]); lsSet('pd_contas_v1', P.contas);
+    P.nova = null;
+    escolherLoja(r.id);
+  } catch (e) { CTX.toast(e.message, true); }
 }
 function tagTit(t) {
   if (!t || !(Number(t.aberto) > 0)) return '';
@@ -787,6 +866,10 @@ function onClick(e) {
     case 'continuar': var r = lsGet(LS_RASC, null); if (r) { P.ped = r.ped; P.loja = r.loja; carregarCatalogo().then(telaProdutos); } break;
     case 'voltarLista': fecharMatriz0(); telaLista(); break;
     case 'trocarLoja': telaLoja(); break;
+    case 'lojaNova': telaLojaNova(true); break;
+    case 'buscarCnpj': lerNova(); buscarCnpj(); break;
+    case 'salvarLojaNova': salvarLojaNova(); break;
+    case 'voltarLoja': P.nova = null; telaLoja(); break;
     case 'comecar': if (!P.ped || P.ped.conta_id !== P.loja.conta.id) novoCarrinho(P.loja); telaProdutos(); break;
     case 'repetir':
       novoCarrinho(P.loja);
@@ -814,7 +897,9 @@ function onClick(e) {
 }
 function fecharMatriz0() { var o = document.getElementById('pdOv'); if (o) o.remove(); document.body.style.overflow = ''; }
 function onInput(e) {
-  var i = e.target; if (!i.dataset || !i.dataset.pdi) return;
+  var i = e.target;
+  if (i.dataset && i.dataset.nv && P.nova) { P.nova.dados[i.dataset.nv] = i.value; return; }   // loja nova: guarda o que foi digitado
+  if (!i.dataset || !i.dataset.pdi) return;
   setQtd(i.dataset.pdi, Number(i.value)); salvarLocal();
 }
 function onBlur(e) { if (e.target.dataset && e.target.dataset.pdi) pintarMatriz(); }
@@ -840,7 +925,8 @@ export function abrirPedidos(novo) {
   if (novo) { fecharMatriz0(); P.ped = null; P.loja = null; P.busca = ''; return telaLoja(); }   // v5.9: "+" do celular / Novo pedido da faixa lateral
   if (P.tela === 'produtos' && P.ped) return telaProdutos();
   if (P.tela === 'revisar' && P.ped) return telaRevisar();
-  if (P.tela === 'loja') return telaLoja();   // re-render do app não derruba a escolha da loja
+  if (P.tela === 'loja') return telaLoja();
+  if (P.tela === 'lojaNova') return telaLojaNova();   // re-render do app não derruba a escolha da loja
   telaLista();
 }
 export function podePedidos(papel) { return ['gestor', 'vendas', 'representante'].indexOf(papel) >= 0; }

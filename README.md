@@ -78,3 +78,9 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 
 ## v5.10 (03/12/2026) · tabela de preços liberada para a equipe (Yuri)
 - Texto das Condições Comerciais da tabela aprovado pelo Yuri. Vendedores e representantes agora também exportam a "Tabela de preços em PDF" na aba Pedidos (`TAB_VENDEDORES = true`); a capa sai com "Seu vendedor: nome".
+
+## v5.11 (03/12/2026) · loja nova no app, portal para clientes e contato completo no Tiny (Yuri)
+- App de pedido: "+ Cadastrar loja nova" na escolha da loja. O vendedor digita o CNPJ, o app confere os dígitos, busca na Receita (BrasilAPI: razão social, fantasia, endereço, CEP, situação), o vendedor completa IE, WhatsApp e e-mail e salva. A loja entra no CRM (`b2b_conta_nova`, sem duplicar CNPJ) e no Tiny na hora (`pedido-tiny` ação `contato`, com o cadastro completo). CNPJ que não está ATIVO na Receita aparece em vermelho.
+- Portal: os 29 clientes com e-mail ganharam acesso (sem convite). Daqui em diante, todo cliente (pós-venda) com e-mail ganha acesso automático, e o cliente que ganhar e-mail depois também.
+- Tiny: contato novo vai com razão social, fantasia, IE, endereço, número, bairro, CEP, e-mail, telefone e vendedor (pedido-tiny v1.4).
+- SQL: `sql/crm_v5_11_clientes_portal.sql`.
