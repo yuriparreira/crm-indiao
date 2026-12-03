@@ -157,7 +157,7 @@ async function telaLista() {
     return '<button class="pd-card" data-pdo="' + p.id + '"><div class="l1"><b>' + esc(cod(p)) + ' · ' + esc(p.loja) + '</b><span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></div>' +
       '<div class="l2">' + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + ' · ' + p.pecas + ' peças · <b>' + brl(p.total) + '</b> · ' + esc(p.vendedor) + ' · ' + br(p.criado_em) + '</div></button>';
   }).join('');
-  // v5.8: só o gestor até o Yuri aprovar o texto das condições (a política v2 ainda não foi aos lojistas). Liberado: trocar por TAB_VENDEDORES = true.
+  // v5.10: texto das condições aprovado pelo Yuri (03/12); todos que tiram pedido exportam a tabela
   if (gestor() || TAB_VENDEDORES) h += '<button class="pd-btn sec full" data-pd="tabelaPdf">Tabela de preços em PDF (para o lojista)</button>';
   if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Preços de atacado</button>';
   h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
@@ -620,7 +620,7 @@ var TAB_COND = [
   ['Preços, cancelamento e atrasos', ['Tabela válida até nova publicação. Reajustes avisados com 15 dias de antecedência, sem afetar pedidos já confirmados.', 'Cancelamento sem custo em até 7 dias da confirmação, se o pedido ainda não foi expedido.', 'Título vencido suspende novas compras a prazo até a regularização.']]
 ];
 var TAB_IMG = 'img/tabela/';
-var TAB_VENDEDORES = false;   // true = vendedores e representantes também exportam a tabela
+var TAB_VENDEDORES = true;   // liberado pelo Yuri em 03/12/2026 (texto das condições aprovado): gestor, vendedores e representantes exportam
 function tabProdutos() {
   var c = P.cat;
   return c.prods.map(function (p) {

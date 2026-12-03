@@ -75,3 +75,6 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 ## v5.9 (03/12/2026) · faixa lateral do computador e "+" do celular (Yuri)
 - Computador: a faixa lateral ganhou os botões "+ Novo pedido" (principal) e "+ Novo lead" no topo, o rótulo "Menu" sobre as abas e, embaixo, quem está logado (nome e papel), "Ver a carteira de" (gestor), Atualizar e Sair. O topo ficou só com a marca e a busca ("Buscar loja, lead ou cliente").
 - Celular: o "+" do meio abre um pedido novo (quem tira pedido: gestor, vendas, representante). "Novo lead" foi para o menu Mais. Para o SDR o "+" continua "Nova loja".
+
+## v5.10 (03/12/2026) · tabela de preços liberada para a equipe (Yuri)
+- Texto das Condições Comerciais da tabela aprovado pelo Yuri. Vendedores e representantes agora também exportam a "Tabela de preços em PDF" na aba Pedidos (`TAB_VENDEDORES = true`); a capa sai com "Seu vendedor: nome".
