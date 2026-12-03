@@ -61,3 +61,7 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 ## v5.6 (03/12/2026) · títulos em aberto do Tiny
 - Card de Clientes mostra "Devendo R$ X · vencido há N dias" (vermelho) ou "Títulos a vencer". Ficha da loja no pedido mostra os títulos; com título vencido, prazo só com liberação do gestor.
 - Dados: crm_titulos, lido do contas a receber do Tiny a cada 2 h (seg–sáb).
+
+## v5.7 (03/12/2026) · Minhas vendas no Tiny e etiqueta Devedor
+- Aba Pedidos: "Pedidos do app" | "Minhas vendas no Tiny" (vendido no mês, em aberto, filtros, detalhe com itens, pagamento, parcelas, nota e rastreio). O vendedor só vê os pedidos dele; o gestor vê todos e filtra por vendedor. Leitura a cada hora.
+- Etiqueta "Devedor" (título vencido) ou "Título em aberto" no card de Clientes, na escolha da loja do pedido e nas vendas; filtro "Devedores" em Clientes.

@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.6';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.7';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -16,6 +16,11 @@ var PED_OK = false;
 // v5.6: títulos em aberto do Tiny por loja (crm_titulos_resumo), para o card de Clientes
 var TIT = {};
 function carregarTitulos() { return sb.rpc('crm_titulos_resumo').then(function (r) { if (!r.error && r.data) TIT = r.data; }).catch(function () { /* sem títulos */ }); }
+function titTag(p) {
+  var t = TIT[p.conta]; if (!t || !(Number(t.aberto) > 0)) return '';
+  return Number(t.vencido) > 0 ? '<span class="pill" style="background:#9B1C1C;color:#fff">Devedor</span>' : '<span class="pill" style="background:#FBEEDB;color:#8A5200">Título em aberto</span>';
+}
+function devedor(p) { var t = TIT[p.conta]; return !!(t && Number(t.vencido) > 0); }
 function titHtml(p) {
   var t = TIT[p.conta]; if (!t || !(Number(t.aberto) > 0)) return '';
   if (Number(t.vencido) > 0) return '<div class="cn t-red"><b>Devendo ' + money(t.vencido) + '</b> · vencido há ' + t.atraso + (t.atraso === 1 ? ' dia' : ' dias') + (Number(t.aberto) > Number(t.vencido) + 0.5 ? ' · ' + money(t.aberto) + ' em aberto no total' : '') + '</div>';
@@ -450,7 +455,7 @@ function pvCard(p) {
   var sh = pvShare(p);
   var buy = p.nPed ? p.nPed + (p.nPed > 1 ? ' pedidos' : ' pedido') + ' · ' + money(p.total) + (sh ? ' (' + sh + ')' : '') + (ds != null ? ' · último há ' + ds + 'd' : '') : 'Sem pedido no ERP ainda';
   return '<article class="card ' + (a && a.c ? 'c-' + a.c : '') + '" data-pv="' + esc(p.id) + '">' +
-    '<div class="cm"><div class="ct"><b>' + esc(p.cliente || p.contato) + '</b>' + pill(p.status, PST) + '</div>' +
+    '<div class="cm"><div class="ct"><b>' + esc(p.cliente || p.contato) + '</b>' + pill(p.status, PST) + titTag(p) + '</div>' +
     '<div class="cs">' + esc([p.contato, p.cidade].filter(Boolean).join(' · ')) + (S.vend === 'Todos' ? ' · ' + esc(p.vend) : '') + '</div>' +
     '<div class="cn t-muted">' + esc(buy) + '</div>' + titHtml(p) +
     (a ? '<div class="cn ' + (a.c ? 't-' + a.c : 't-muted') + '">' + esc(a.t) + '</div>' : '') +
@@ -720,7 +725,7 @@ function viewProsp() {
     (arr.length > lim ? '<div style="margin-top:10px"><button class="more" data-act="more">Ver mais ' + Math.min(20, arr.length - lim) + ' de ' + (arr.length - lim) + '</button></div>' : '');
 }
 function viewClientes() {
-  var P = pvs().filter(function (p) { return match(p, ['cliente', 'contato', 'cidade', 'id']); })
+  var P = pvs().filter(function (p) { return match(p, ['cliente', 'contato', 'cidade', 'id']) && (!S.soDev || devedor(p)); })
     .sort(function (a, b) { return sev(pvAlert(a)) - sev(pvAlert(b)) || String(a.proxFU || '9').localeCompare(String(b.proxFU || '9')); });
   var all = pvs();
   var ativos = all.filter(function (p) { return p.status !== 'Encerrado' && p.status !== 'Inativo'; }).length;
@@ -748,7 +753,9 @@ function viewClientes() {
       (outros > 0.5 ? '<div class="o"><span>Outros ou sem vendedor</span><b>' + money(outros) + '</b><small>' + (outrosMes > 0.5 ? money(outrosMes) + ' no mês' : '—') + '</small></div>' : '') +
       '</div>';
   }
-  out += '<div class="bar"><input class="search" id="q" placeholder="Buscar cliente ou cidade" value="' + esc(S.q) + '"></div>';
+  var nDev = all.filter(devedor).length;
+  out += '<div class="bar"><input class="search" id="q" placeholder="Buscar cliente ou cidade" value="' + esc(S.q) + '">' +
+    (nDev ? '<button class="btn" data-act="soDev" style="' + (S.soDev ? 'background:#9B1C1C;color:#fff;border-color:#9B1C1C' : '') + '">Devedores (' + nDev + ')</button>' : '') + '</div>';
   if (!all.length) return out + '<div class="empty">' + penaSvg() + '<p>Quando um lead vira <b>' + esc(GANHO) + '</b>, ele aparece aqui para o pós-venda.</p></div>';
   return out + '<div class="list two">' + P.map(pvCard).join('') + '</div>';
 }
@@ -1333,6 +1340,7 @@ document.addEventListener('click', function (e) {
     case 'saveNew': saveNew(false); break;
     case 'forceNew': saveNew(true); break;
     case 'closed': S.closed = !S.closed; render(); break;
+    case 'soDev': S.soDev = !S.soDev; render(); break;
     case 'more': S.pmore += 20; render(); break;
     case 'playbook': openPlaybook(); break;
     case 'copy': copyTxt(PB_TXT[+d.i] || ''); break;

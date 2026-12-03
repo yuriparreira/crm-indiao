@@ -71,8 +71,10 @@ async function carregarContas() {
   if (!navigator.onLine) { P.contas = lsGet('pd_contas_v1', null); if (P.contas) return P.contas; throw new Error('Sem internet e sem a lista de lojas neste celular. Abra Pedidos uma vez com internet.'); }
   var r = await Promise.all([
     sb.from('contas').select('id,nome,cidade,uf,cnpj,whatsapp,segmento').order('nome').limit(3000),
-    sb.from('pos_venda').select('conta_id,ultimo_pedido,vendedor')
+    sb.from('pos_venda').select('conta_id,ultimo_pedido,vendedor'),
+    sb.rpc('crm_titulos_resumo')
   ]);
+  P.tit = (r[2] && !r[2].error && r[2].data) || {};
   var cli = {};
   (q(r[1]) || []).forEach(function (p) { if (p.conta_id) cli[p.conta_id] = p; });
   P.contas = (q(r[0]) || []).map(function (c) { c.cliente = cli[c.id] || null; return c; });
@@ -144,7 +146,7 @@ async function telaLista() {
     return true;
   });
   var nLib = (P.lista || []).filter(function (p) { return p.status === 'aguardando_liberacao'; }).length;
-  var h = '<h2>Pedidos</h2>';
+  var h = '<h2>Pedidos</h2>' + abasPedidos('app');
   var fila = lsGet('pd_fila_v1', []);
   if (fila.length) h += '<div class="pd-net"><b>' + fila.length + ' pedido(s) esperando envio</b> neste celular. Eles saem quando a internet voltar com o app aberto.</div>';
   if (r && r.ped && r.loja) h += '<div class="pd-warn">Você tem um pedido não enviado para <b>' + esc(r.loja.conta.nome) + '</b>. <button class="pd-btn sec" data-pd="continuar" style="margin-top:8px;width:100%">Continuar esse pedido</button></div>';
@@ -158,6 +160,63 @@ async function telaLista() {
   if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Preços de atacado</button>';
   h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
   pintar(h);
+}
+
+/* ---------- Minhas vendas: pedidos do Tiny em que a pessoa é o vendedor (v5.7) ---------- */
+var ST_TINY_ABERTO = ['Em aberto', 'Aprovado', 'Preparando envio', 'Pronto para envio', 'Dados incompletos'];
+var ST_TINY_FAT = ['Faturado', 'Enviado', 'Entregue'];
+function abasPedidos(on) {
+  return '<div class="pd-chips"><button class="pd-chip' + (on === 'app' ? ' on' : '') + '" data-pd="voltarLista">Pedidos do app</button><button class="pd-chip' + (on === 'vendas' ? ' on' : '') + '" data-pd="vendas">' + (gestor() ? 'Vendas no Tiny' : 'Minhas vendas no Tiny') + '</button></div>';
+}
+function corTiny(st) { return st === 'Cancelado' ? 'cancelado' : ST_TINY_FAT.indexOf(st) >= 0 ? 'no_tiny' : ST_TINY_ABERTO.indexOf(st) >= 0 ? 'aguardando_liberacao' : 'rascunho'; }
+async function telaVendas() {
+  P.tela = 'vendas';
+  pintar('<h2>Pedidos</h2>' + abasPedidos('vendas') + '<p class="sub">Carregando do Tiny…</p>');
+  if (navigator.onLine) {
+    try {
+      var r = await Promise.all([CTX.sb.from('crm_tiny_pedidos').select('*').order('data', { ascending: false }).order('numero', { ascending: false }).limit(400), CTX.sb.rpc('crm_titulos_resumo')]);
+      P.vendas = q(r[0]) || []; P.tit = (r[1] && r[1].data) || P.tit || {}; lsSet('pd_vendas_v1', P.vendas);
+    } catch (e) { P.vendas = P.vendas || lsGet('pd_vendas_v1', []); CTX.toast(e.message, true); }
+  } else P.vendas = P.vendas || lsGet('pd_vendas_v1', []);
+  pintarVendas();
+}
+function pintarVendas() {
+  var todos = P.vendas || [], vends = [];
+  todos.forEach(function (v) { if (vends.indexOf(v.vendedor_tiny) < 0) vends.push(v.vendedor_tiny); });
+  var lst = todos.filter(function (v) { return !P.fVend || v.vendedor_tiny === P.fVend; });
+  var mes = new Date().toISOString().slice(0, 7), doMes = lst.filter(function (v) { return String(v.data || '').slice(0, 7) === mes && v.situacao !== 'Cancelado'; });
+  var soma = function (a) { return a.reduce(function (s, v) { return s + Number(v.valor || 0); }, 0); };
+  var abertos = lst.filter(function (v) { return ST_TINY_ABERTO.indexOf(v.situacao) >= 0; });
+  var f = P.fSit || 'todos';
+  var vis = lst.filter(function (v) { return f === 'todos' ? true : f === 'aberto' ? ST_TINY_ABERTO.indexOf(v.situacao) >= 0 : f === 'fat' ? ST_TINY_FAT.indexOf(v.situacao) >= 0 : v.situacao === 'Cancelado'; });
+  var em = todos.reduce(function (m, v) { return v.atualizado_em > m ? v.atualizado_em : m; }, '');
+  var h = '<h2>Pedidos</h2>' + abasPedidos('vendas') +
+    '<p class="sub">Pedidos de venda do Tiny em que ' + (gestor() ? 'cada vendedor' : 'você') + ' é o vendedor · últimos 120 dias' + (em ? ' · atualizado ' + hora(em) : '') + '</p>';
+  if (gestor() && vends.length > 1) h += '<div class="pd-chips"><button class="pd-chip' + (!P.fVend ? ' on' : '') + '" data-pdfv="">Todos</button>' + vends.map(function (v) { return '<button class="pd-chip' + (P.fVend === v ? ' on' : '') + '" data-pdfv="' + esc(v) + '">' + esc(String(v).split(' ')[0]) + '</button>'; }).join('') + '</div>';
+  h += '<div class="pd-tot"><div class="row"><span>Vendido no mês</span><b>' + brl(soma(doMes)) + ' · ' + doMes.length + ' pedido(s)</b></div><div class="row"><span>Em aberto no Tiny</span><b>' + brl(soma(abertos)) + ' · ' + abertos.length + '</b></div></div>';
+  h += '<div class="pd-chips">' + [['todos', 'Todos'], ['aberto', 'Em aberto'], ['fat', 'Faturados'], ['canc', 'Cancelados']].map(function (x) { return '<button class="pd-chip' + (f === x[0] ? ' on' : '') + '" data-pdfs="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  if (!vis.length) h += '<div class="pd-empty">Nenhum pedido aqui.</div>';
+  h += vis.slice(0, 150).map(function (v) {
+    return '<button class="pd-card" data-pdtv="' + v.id_tiny + '"><div class="l1"><b>Nº ' + esc(v.numero) + ' · ' + esc(v.cliente || '') + '</b><span>' + tagTit(P.tit && P.tit[v.conta_id]) + '<span class="pd-st ' + corTiny(v.situacao) + '">' + esc(v.situacao || '') + '</span></span></div>' +
+      '<div class="l2">' + br(v.data) + ' · <b>' + brl(v.valor) + '</b>' + (v.oc ? ' · OC ' + esc(v.oc) : '') + (v.forma_pagamento ? ' · ' + esc(v.forma_pagamento) : '') + (gestor() ? ' · ' + esc(String(v.vendedor_tiny || '').split(' ')[0]) : '') + (v.rastreio ? ' · rastreio ' + esc(v.rastreio) : '') + '</div></button>';
+  }).join('');
+  P.tela = 'vendas'; pintar(h);
+}
+function verVenda(id) {
+  var v = (P.vendas || []).filter(function (x) { return String(x.id_tiny) === String(id); })[0]; if (!v) return;
+  var it = v.itens || [], pc = v.parcelas || [];
+  var h = '<h2>Pedido Tiny Nº ' + esc(v.numero) + '</h2><p class="sub">' + esc(v.cliente || '') + ' ' + tagTit(P.tit && P.tit[v.conta_id]) + ' · <span class="pd-st ' + corTiny(v.situacao) + '">' + esc(v.situacao || '') + '</span></p>' +
+    '<div class="pd-info"><div class="row"><span>Data</span><b>' + br(v.data) + '</b></div><div class="row"><span>Vendedor</span><b>' + esc(v.vendedor_tiny || '') + '</b></div>' +
+    (v.oc ? '<div class="row"><span>Ordem de compra</span><b>' + esc(v.oc) + '</b></div>' : '') +
+    '<div class="row"><span>Pagamento</span><b>' + esc([v.forma_pagamento, v.condicao].filter(Boolean).join(' · ') || '—') + '</b></div>' +
+    '<div class="row"><span>Nota fiscal</span><b>' + (v.id_nota ? 'emitida' : 'ainda não') + '</b></div>' +
+    (v.rastreio ? '<div class="row"><span>Rastreio</span><b>' + (v.url_rastreio ? '<a href="' + esc(v.url_rastreio) + '" target="_blank" rel="noopener">' + esc(v.rastreio) + '</a>' : esc(v.rastreio)) + '</b></div>' : '') +
+    ((v.marcadores || []).length ? '<div class="row"><span>Marcadores</span><b>' + v.marcadores.map(esc).join(', ') + '</b></div>' : '') + '</div>';
+  if (it.length) h += '<div class="pd-lbl">Itens</div>' + it.map(function (i) { return '<div class="pd-rev"><div class="t"><b>' + esc(i.codigo || '') + '</b><b>' + brl(i.qtd * i.preco) + '</b></div><div class="q">' + esc(i.descricao || '') + ' · ' + i.qtd + ' × ' + brl(i.preco) + '</div></div>'; }).join('');
+  else h += '<p class="pd-mini">Itens ainda não lidos do Tiny (a rotina busca o detalhe a cada hora).</p>';
+  if (pc.length) h += '<div class="pd-lbl">Parcelas</div><div class="pd-info">' + pc.map(function (x) { return '<div class="row"><span>' + esc(x.data || '') + (x.dias ? ' (' + esc(x.dias) + ' dias)' : '') + '</span><b>' + brl(x.valor) + '</b></div>'; }).join('') + '</div>';
+  h += '<div class="pd-tot"><div class="row big"><span>TOTAL</span><span>' + brl(v.valor) + '</span></div></div><button class="pd-btn sec full" data-pd="vendas">Voltar</button>';
+  P.tela = 'venda'; pintar(h);
 }
 
 /* ---------- 1. loja ---------- */
@@ -174,7 +233,7 @@ function listaLojas() {
   var t = String(P.busca || '').trim().toLowerCase(), dg = t.replace(/\D/g, '');
   var rec = lsGet(LS_REC, []);
   var cards = function (arr) { return arr.map(function (c) {
-    return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b>' + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + '</div><div class="l2">' +
+    return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b><span>' + tagTit(P.tit && P.tit[c.id]) + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + '</span></div><div class="l2">' +
       esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.cliente && c.cliente.ultimo_pedido ? ' · último pedido ' + br(c.cliente.ultimo_pedido) : '') + '</div></button>'; }).join(''); };
   var h = '';
   if (!t) {
@@ -205,6 +264,10 @@ async function escolherLoja(id) {
   var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
   telaFicha();
 }
+function tagTit(t) {
+  if (!t || !(Number(t.aberto) > 0)) return '';
+  return Number(t.vencido) > 0 ? '<span class="pd-tag" style="background:#9B1C1C;color:#fff">Devedor</span>' : '<span class="pd-tag" style="background:#FBEEDB;color:#8A5200">Título em aberto</span>';
+}
 function titLoja(t) {
   if (!t || !(Number(t.aberto) > 0)) return 'nenhum';
   if (Number(t.vencido) > 0) return '<span style="color:var(--late)">Devendo ' + brl(t.vencido) + ' (vencido há ' + t.atraso + ' dias)</span>';
@@ -226,7 +289,7 @@ function regraTxt() {
 function telaFicha() {
   P.tela = 'ficha';
   var L = P.loja, c = L.conta, pv = L.pos_venda, nf = L.ultima_nf, up = L.ultimo_pedido;
-  var h = passos(1) + '<h2>' + esc(c.nome) + '</h2><p class="sub">' + esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.segmento ? ' · ' + esc(c.segmento) : '') + '</p>' +
+  var h = passos(1) + '<h2>' + esc(c.nome) + ' ' + tagTit(L.titulos) + '</h2><p class="sub">' + esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.segmento ? ' · ' + esc(c.segmento) : '') + '</p>' +
     '<div>' + regraTxt() + '</div><div class="pd-info">' +
     '<div class="row"><span>Situação</span><b>' + (L.novo ? 'Loja nova (1º pedido)' : 'Cliente · ' + ((pv && pv.n_pedidos) || 1) + ' pedido(s)') + '</b></div>' +
     (nf ? '<div class="row"><span>Última nota</span><b>NF ' + esc(nf.nf) + ' · ' + br(nf.data) + ' · ' + brl(nf.valor) + '</b></div>' : '') +
@@ -594,10 +657,13 @@ async function salvarCond() {
 
 /* ---------- eventos ---------- */
 function onClick(e) {
-  var t = e.target.closest('[data-pd],[data-pdf],[data-pdl],[data-pdp],[data-pdm],[data-pdg],[data-pdpag],[data-pdpz],[data-pdven],[data-pdent],[data-pdo],[data-pdcc]');
+  var t = e.target.closest('[data-pdtv],[data-pdfv],[data-pdfs],[data-pd],[data-pdf],[data-pdl],[data-pdp],[data-pdm],[data-pdg],[data-pdpag],[data-pdpz],[data-pdven],[data-pdent],[data-pdo],[data-pdcc]');
   if (!t || !(root() && (root().contains(t) || (document.getElementById('pdOv') || { contains: function () { return false; } }).contains(t)))) return;
   var d = t.dataset;
   if (d.pdf) { P.filtro = d.pdf; telaLista(); return; }
+  if (d.pdtv) { verVenda(d.pdtv); return; }
+  if (d.pdfv !== undefined) { P.fVend = d.pdfv; pintarVendas(); return; }
+  if (d.pdfs) { P.fSit = d.pdfs; pintarVendas(); return; }
   if (d.pdl) { escolherLoja(d.pdl); return; }
   if (d.pdo) { abrirPedido(d.pdo); return; }
   if (d.pdp) { if (P.tela === 'revisar') lerRevisar(); abrirMatriz(d.pdp); return; }
@@ -631,6 +697,7 @@ function onClick(e) {
     case 'cancelar': if (confirm('Cancelar o pedido ' + cod(P.res) + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
     case 'editar': editarPedido(); break;
     case 'precos': telaPrecos(); break;
+    case 'vendas': if (P.vendas && P.tela === 'venda') pintarVendas(); else telaVendas(); break;
     case 'salvarPrecos': salvarPrecos(); break;
     case 'condicoes': telaCondicoes(); break;
     case 'salvarCond': salvarCond(); break;
