@@ -369,3 +369,10 @@ select cron.schedule('tiny-precos-atacado', '5 11-22 * * 1-6', $$select public.t
 -- update b2b_config set envio_tiny_ativo = true where id = 1;
 -- select cron.schedule('pedido-tiny-reenvio', '*/10 11-22 * * 1-6', $$select public.pedido_tiny_chamar('{}'::jsonb) where exists (select 1 from public.pedidos where status = 'aprovado' and tiny_id is null)$$);
 -- Desligar: update b2b_config set envio_tiny_ativo = false where id = 1;
+
+-- ===== v5.6 (03/12/2026): títulos em aberto do Tiny (contas a receber) =====
+-- Tabela crm_titulos (id_tiny, conta_id, cpf_cnpj, numero_doc, emissao, vencimento, valor, saldo, situacao, ativo), RLS leitura gestor/vendas/representante.
+-- crm_titulos_ligar() liga pelo CPF/CNPJ (contas.cnpj ou crm_nf_vendas.cliente_doc); crm_titulos_resumo() devolve por loja: aberto, vencido, atraso, próximo.
+-- Edge Function tiny-consulta ação sync_titulos (contas.receber.pesquisa aberto+parcial; conta.receber.obter só uma vez por título para o CPF/CNPJ).
+-- Rotina: select cron.schedule('tiny-titulos-abertos', '20 11-21/2 * * 1-6', $$select public.tiny_consulta_chamar('{"acao":"sync_titulos"}'::jsonb)$$);
+-- pedido_salvar: título vencido -> prazo vai para liberação do gestor; b2b_loja traz "titulos".

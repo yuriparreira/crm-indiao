@@ -205,9 +205,15 @@ async function escolherLoja(id) {
   var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
   telaFicha();
 }
+function titLoja(t) {
+  if (!t || !(Number(t.aberto) > 0)) return 'nenhum';
+  if (Number(t.vencido) > 0) return '<span style="color:var(--late)">Devendo ' + brl(t.vencido) + ' (vencido há ' + t.atraso + ' dias)</span>';
+  return brl(t.aberto) + ' a vencer' + (t.proximo ? ' · próximo ' + br(t.proximo) : '');
+}
 function regraTxt() {
   var L = P.loja, c = L.condicoes || {}, cfg = P.cat.cfg;
   var t = [];
+  if (L.titulos && Number(L.titulos.vencido) > 0) t.push('<span class="pd-tag t">Título vencido: prazo só com liberação</span>');
   if (c.bloqueado) t.push('<span class="pd-tag t">Só à vista</span>');
   else if (L.novo && !c.prazo_1o_pedido) t.push('<span class="pd-tag t">1º pedido: à vista</span>');
   else if (c.condicoes && c.condicoes.length) t.push('<span class="pd-tag g">Liberado: ' + esc(c.condicoes.join(', ')) + '</span>');
@@ -225,7 +231,7 @@ function telaFicha() {
     '<div class="row"><span>Situação</span><b>' + (L.novo ? 'Loja nova (1º pedido)' : 'Cliente · ' + ((pv && pv.n_pedidos) || 1) + ' pedido(s)') + '</b></div>' +
     (nf ? '<div class="row"><span>Última nota</span><b>NF ' + esc(nf.nf) + ' · ' + br(nf.data) + ' · ' + brl(nf.valor) + '</b></div>' : '') +
     (up ? '<div class="row"><span>Último pedido no app</span><b>' + esc(cod(up)) + ' · ' + up.pecas + ' pç · ' + brl(up.total) + '</b></div>' : '') +
-    '<div class="row"><span>Títulos em aberto</span><b>em breve (Tiny)</b></div>' +
+    '<div class="row"><span>Títulos em aberto</span><b>' + titLoja(L.titulos) + '</b></div>' +
     (L.condicoes && L.condicoes.motivo ? '<div class="row"><span>Condição especial</span><b>' + esc(L.condicoes.motivo) + '</b></div>' : '') +
     '</div>';
   if (gestor()) h += '<button class="pd-btn sec full" data-pd="condicoes">Condições desta loja (gestor)</button>';
@@ -302,7 +308,7 @@ function aplicarGrade(cor) {
 /* ---------- 3. revisar ---------- */
 // v5.3: forma = forma de recebimento habilitada no Tiny; prazo só nas formas a prazo (Boleto)
 function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
-function soAVista() { var L = P.loja, c = L.condicoes || {}; return !!(c.bloqueado || (L.novo && !c.prazo_1o_pedido)); }
+function soAVista() { var L = P.loja, c = L.condicoes || {}; return !!(c.bloqueado || (L.novo && !c.prazo_1o_pedido) || (L.titulos && Number(L.titulos.vencido) > 0)); }
 function prazosLoja() { var c = P.loja.condicoes || {}; return (c.condicoes && c.condicoes.length ? c.condicoes : P.cat.cfg.prazos) || []; }
 function aPrazo(forma) { return (P.cat.cfg.formas_prazo || ['Boleto']).indexOf(forma) >= 0; }
 function textoPag(ped) { return ped.forma ? ped.forma + (ped.prazo ? ' ' + ped.prazo : '') : ''; }

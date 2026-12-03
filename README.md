@@ -57,3 +57,7 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 
 ## v5.4 (03/12/2026) · menu lateral no computador
 - No computador (a partir de 960 px), o menu vira uma faixa lateral com ícone e nome, como no Mercos. No celular, o menu de baixo continua igual.
+
+## v5.6 (03/12/2026) · títulos em aberto do Tiny
+- Card de Clientes mostra "Devendo R$ X · vencido há N dias" (vermelho) ou "Títulos a vencer". Ficha da loja no pedido mostra os títulos; com título vencido, prazo só com liberação do gestor.
+- Dados: crm_titulos, lido do contas a receber do Tiny a cada 2 h (seg–sáb).

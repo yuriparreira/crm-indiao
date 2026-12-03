@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.3b';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.6';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -13,6 +13,14 @@ var sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true
 
 var LOGADO = false;
 var PED_OK = false;
+// v5.6: títulos em aberto do Tiny por loja (crm_titulos_resumo), para o card de Clientes
+var TIT = {};
+function carregarTitulos() { return sb.rpc('crm_titulos_resumo').then(function (r) { if (!r.error && r.data) TIT = r.data; }).catch(function () { /* sem títulos */ }); }
+function titHtml(p) {
+  var t = TIT[p.conta]; if (!t || !(Number(t.aberto) > 0)) return '';
+  if (Number(t.vencido) > 0) return '<div class="cn t-red"><b>Devendo ' + money(t.vencido) + '</b> · vencido há ' + t.atraso + (t.atraso === 1 ? ' dia' : ' dias') + (Number(t.aberto) > Number(t.vencido) + 0.5 ? ' · ' + money(t.aberto) + ' em aberto no total' : '') + '</div>';
+  return '<div class="cn t-muted">Títulos a vencer: ' + money(t.aberto) + (t.proximo ? ' · próximo em ' + br(t.proximo) : '') + '</div>';
+}
 // Dados do painel (mesmo formato do bootstrap antigo). Começa vazio até o login.
 var D = { me: '', admin: false, papel: '', today: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), status: [], pvStatus: [], sellers: [], origens: [], temps: [], motivos: [], ufs: [], fuTipos: [], leads: [], pv: [], prosp: null };
 
@@ -444,7 +452,7 @@ function pvCard(p) {
   return '<article class="card ' + (a && a.c ? 'c-' + a.c : '') + '" data-pv="' + esc(p.id) + '">' +
     '<div class="cm"><div class="ct"><b>' + esc(p.cliente || p.contato) + '</b>' + pill(p.status, PST) + '</div>' +
     '<div class="cs">' + esc([p.contato, p.cidade].filter(Boolean).join(' · ')) + (S.vend === 'Todos' ? ' · ' + esc(p.vend) : '') + '</div>' +
-    '<div class="cn t-muted">' + esc(buy) + '</div>' +
+    '<div class="cn t-muted">' + esc(buy) + '</div>' + titHtml(p) +
     (a ? '<div class="cn ' + (a.c ? 't-' + a.c : 't-muted') + '">' + esc(a.t) + '</div>' : '') +
     quick(wa, igFind(p.insta, p.cliente, String(p.cidade || '').split('/')[0]), mapUrl(p.cliente, p.cidade, ''), 'data-wapv="' + esc(p.id) + '"') + '</div>' +
     '</article>';
@@ -1255,7 +1263,7 @@ function refresh(silent) {
   if (!LOGADO) return Promise.resolve();
   var b = document.getElementById('refresh'); b.classList.add('spin');
   return call('crmReload').then(function (nd) {
-    D = nd; indexLists(); b.classList.remove('spin'); carregarMetas();
+    D = nd; indexLists(); b.classList.remove('spin'); carregarMetas(); carregarTitulos().then(function () { if (S.tab === 'clientes' && !S.sheet && !(document.activeElement && document.activeElement.id === 'q')) render(); });
     if (!S.sheet && !(silent && (S.tab === 'visitas' || S.tab === 'pedidos'))) render(); else nav();
     if (!S.sheet && silent && S.tab === 'visitas') {
       var raiz = document.getElementById('visRoot'), foco = document.activeElement;
@@ -1500,7 +1508,7 @@ function iniciar() {
   // v5.0: sem internet, abre com a última cópia guardada neste celular (vendedor em campo)
   var boot = call('crmReload').then(function (nd) { try { localStorage.setItem('crm_boot_v1', JSON.stringify(nd)); } catch (e) { /* sem espaço */ } return nd; })
     .catch(function (e) { var c = null; try { c = JSON.parse(localStorage.getItem('crm_boot_v1') || 'null'); } catch (x) { c = null; } if (c && !navigator.onLine) { setTimeout(function () { toast('Sem internet: mostrando a última cópia deste celular'); }, 800); return c; } throw e; });
-  Promise.all([boot, carregarRotas().catch(function () { return []; }), carregarMetas().catch(function () { return null; })]).then(function (res) {
+  Promise.all([boot, carregarRotas().catch(function () { return []; }), carregarMetas().catch(function () { return null; }), carregarTitulos()]).then(function (res) {
     var nd = res[0];
     D = nd; indexLists(); LOGADO = true;
     S.vend = D.admin ? 'Todos' : D.me;
