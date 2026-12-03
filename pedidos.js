@@ -170,6 +170,7 @@ async function telaLista() {
   if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Preços de atacado</button>';
   h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
   pintar(h);
+  tabelaDeFundo();
 }
 
 /* ---------- Minhas vendas: pedidos do Tiny em que a pessoa é o vendedor (v5.7) ---------- */
@@ -283,13 +284,14 @@ function telaLojaNova(reset) {
   P.tela = 'lojaNova';
   var N = P.nova, d = N.dados, r = N.receita;
   if (!navigator.onLine) { pintar(passos(1) + '<h2>Loja nova</h2><div class="pd-warn">Para cadastrar uma loja nova precisa de internet (Receita e Tiny). Você pode montar o pedido de uma loja já cadastrada sem internet.</div><button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>'); return; }
-  var h = passos(1) + '<h2>Loja nova</h2><p class="sub">Digite o CNPJ: o app busca os dados na Receita. Confira, complete e salve. A loja entra no CRM e no Tiny na hora.</p>' +
-    '<div class="pd-row2" style="gap:8px"><input class="pd-in" id="nvCnpj" inputmode="numeric" placeholder="CNPJ (só números)" value="' + esc(N.cnpj) + '" style="max-width:none;flex:1"><button class="pd-btn" data-pd="buscarCnpj">Buscar</button></div>';
+  var h = passos(1) + '<h2>Loja nova</h2><p class="sub">Digite o CNPJ (ou o CPF, se for lojista pessoa física): com CNPJ o app busca os dados na Receita. Confira, complete e salve. A loja entra no CRM e no Tiny na hora.</p>' +
+    '<div class="pd-row2" style="gap:8px"><input class="pd-in" id="nvCnpj" inputmode="numeric" placeholder="CNPJ ou CPF (só números)" value="' + esc(N.cnpj) + '" style="max-width:none;flex:1"><button class="pd-btn" data-pd="buscarCnpj">Buscar</button></div>';
   if (N.msg) h += '<div class="pd-warn">' + N.msg + '</div>';
   if (N.parecidas && N.parecidas.length) h += '<div class="pd-warn"><b>Já existe?</b> Lojas com nome parecido no CRM. Se for a mesma, abra a que já existe:</div>' +
     N.parecidas.map(function (c) { return '<button class="pd-card" data-pdl="' + c.id + '"><div class="l1"><b>' + esc(c.nome) + '</b>' + (c.cliente ? '<span class="pd-tag g">Cliente</span>' : '') + '</div><div class="l2">' + esc([c.cidade, c.uf].filter(Boolean).join(' · ')) + (c.cnpj ? ' · CNPJ ' + esc(c.cnpj) : ' · sem CNPJ no cadastro') + '</div></button>'; }).join('');
   if (r) {
     h += '<div class="pd-info" style="margin-top:12px"><div class="row"><span>Situação na Receita</span><b style="color:' + (/ATIVA/i.test(r.situacao) ? 'var(--wa)' : 'var(--late)') + '">' + esc(r.situacao || '—') + '</b></div>' +
+      (r.pf ? '<div class="row"><span>Atenção</span><span style="text-align:right">Pessoa física entra como cliente com vendedor do atacado e 5 peças ou mais. Na nota sai como consumidor final se não tiver IE.</span></div>' : '') +
       (r.atividade ? '<div class="row"><span>Atividade</span><span style="text-align:right">' + esc(r.atividade) + '</span></div>' : '') +
       (r.abertura ? '<div class="row"><span>Aberta em</span><span>' + br(r.abertura) + '</span></div>' : '') + '</div>';
     h += NOVA_CAMPOS.map(function (f) {
@@ -304,6 +306,11 @@ function telaLojaNova(reset) {
   if (!r) ic.focus();
 }
 function lerNova() { document.querySelectorAll('[data-nv]').forEach(function (i) { P.nova.dados[i.dataset.nv] = i.value.trim(); }); }
+function validoCpf(c) {
+  if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+  var dv = function (n) { var s = 0; for (var i = 0; i < n; i++) s += +c[i] * (n + 1 - i); var r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === +c[9] && dv(10) === +c[10];
+}
 function validoCnpj(c) {
   if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
   var calc = function (n) { var s = 0, p = n - 7; for (var i = 0; i < n; i++) { s += +c[i] * p--; if (p < 2) p = 9; } var r = s % 11; return r < 2 ? 0 : 11 - r; };
@@ -311,10 +318,16 @@ function validoCnpj(c) {
 }
 async function buscarCnpj() {
   var N = P.nova, c = String(document.getElementById('nvCnpj').value || '').replace(/\D/g, ''); N.cnpj = c; N.msg = '';
-  if (!validoCnpj(c)) { N.msg = 'CNPJ inválido. Confira os 14 números.'; return telaLojaNova(); }
+  var pf = c.length === 11;
+  if (pf ? !validoCpf(c) : !validoCnpj(c)) { N.msg = pf ? 'CPF inválido. Confira os 11 números.' : 'CNPJ inválido. Confira os 14 números (ou 11, se for CPF).'; return telaLojaNova(); }
   if (!P.contas) { try { await carregarContas(); } catch (x) { /* o banco confere o CNPJ de novo ao salvar */ } }
   var ja = (P.contas || []).filter(function (x) { return String(x.cnpj || '').replace(/\D/g, '') === c; })[0];
   if (ja) { N.msg = 'Essa loja já está no CRM: <b>' + esc(ja.nome) + '</b>. <button class="pd-btn sec full" data-pdl="' + ja.id + '" style="margin-top:8px">Abrir ' + esc(ja.nome) + '</button>'; return telaLojaNova(); }
+  if (pf) {   // lojista pessoa física (regra do Yuri, 03/12): sem consulta à Receita; vira cliente com vendedor do atacado e 5 peças ou mais
+    N.receita = { situacao: 'Pessoa física (sem consulta à Receita)', atividade: '', abertura: '', email: '', pf: true };
+    N.dados = N.dados && N.dados.nome ? N.dados : {}; N.parecidas = [];
+    return telaLojaNova();
+  }
   CTX.toast('Buscando na Receita…');
   try {
     var res = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + c);
@@ -652,7 +665,7 @@ function htmlPdf(p) {
     '<div style="background:#261915;color:#F8F4F3;padding:6mm 8mm;display:flex;justify-content:space-between;align-items:flex-end"><div style="font-family:Jockey One,Arial;font-size:22pt;letter-spacing:1px">INDIÃO<span style="font-size:9pt;margin-left:2mm">STORE</span></div>' +
     '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">PEDIDO DE ATACADO</div><div>' + esc(cod(p)) + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div></div></div>' +
     '<div style="height:2mm;background:#BD5535"></div>' +
-    '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.cnpj ? 'CNPJ ' + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
+    '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.razao_social && p.razao_social.toLowerCase() !== String(p.loja || '').toLowerCase() ? esc(p.razao_social) + '<br>' : '') + (p.cnpj ? (String(p.cnpj).replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
     '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) + '</div></div>' +
     '<table style="width:100%;border-collapse:collapse"><tr><th style="' + th + '"></th><th style="' + th + '">Produto</th>' + tams.map(function (t) { return '<th style="' + th + ';text-align:center">' + t + '</th>'; }).join('') + '<th style="' + th + ';text-align:right">Pç</th><th style="' + th + ';text-align:right">Preço</th><th style="' + th + ';text-align:right">Subtotal</th></tr>' + linhas + '</table>' +
     '<div style="display:flex;justify-content:space-between;gap:6mm;margin-top:4mm"><div style="flex:1;color:#6b5a54;font-size:8pt">' + (p.obs ? '<b>Observação:</b> ' + esc(p.obs) + '<br>' : '') + 'Grade sugerida: 1P · 2M · 2G · 1GG · 1G1 (7 peças).</div>' +
@@ -690,36 +703,60 @@ function baixarBlob(blob, nome) {
   var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
 }
-function fecharPronto() { var o = document.getElementById('pdPronto'); if (o) o.remove(); }
+function fecharPronto() { ['pdPronto', 'pdEspera'].forEach(function (id) { var o = document.getElementById(id); if (o) o.remove(); }); document.body.style.overflow = ''; }
+// v5.13: tela de espera que cobre o app inteiro enquanto o PDF é montado (o vendedor não mexe em nada no meio), com barra de progresso
+function abrirEspera(titulo) {
+  fecharPronto();
+  var ov = document.createElement('div'); ov.className = 'pd-ov pd-espera'; ov.id = 'pdEspera';
+  ov.innerHTML = '<div class="pd-esp"><div class="t">' + esc(titulo) + '</div><div class="pd-barp"><span id="pdBarra" style="width:4%"></span></div>' +
+    '<p class="pd-mini" id="pdEtapa" style="margin:8px 0 0">Preparando…</p><p class="pd-mini" style="margin:4px 0 0">Aguarde alguns segundos, sem fechar o app.</p></div>';
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+}
+function progresso(i, n, txt) {
+  var b = document.getElementById('pdBarra'), e = document.getElementById('pdEtapa');
+  if (b) b.style.width = Math.max(4, Math.min(100, Math.round(i / Math.max(n, 1) * 100))) + '%';
+  if (e) e.textContent = txt || ('Página ' + i + ' de ' + n);
+}
+function podeCompartilhar(file) { return CELULAR && !!(navigator.canShare && navigator.canShare({ files: [file] })); }
+function compartilharArquivo(file, titulo, texto, depois) {
+  var dados = { files: [file], title: titulo }; if (texto) dados.text = texto;
+  return navigator.share(dados).then(function () { fecharPronto(); if (depois) depois(); })
+    .catch(function (e) { if (e && e.name === 'AbortError') return; CTX.toast('Não deu para compartilhar: ' + (e && e.message || e) + '. Use "Abrir o PDF".', true); });
+}
 function entregarPdf(blob, nome, titulo, texto, depois) {
-  if (!CELULAR) { baixarBlob(blob, nome); if (depois) depois(); return; }
-  var file = new File([blob], nome, { type: 'application/pdf' });
-  var podeShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-  var url = URL.createObjectURL(blob);
+  if (!CELULAR) { fecharPronto(); baixarBlob(blob, nome); if (depois) depois(); return; }
+  var file = blob instanceof File ? blob : new File([blob], nome, { type: 'application/pdf' });
+  var podeShare = podeCompartilhar(file), url = URL.createObjectURL(file);
   fecharPronto();
   var ov = document.createElement('div'); ov.className = 'pd-ov'; ov.id = 'pdPronto';
   ov.innerHTML = '<div class="pd-sh" style="padding:18px 16px calc(18px + env(safe-area-inset-bottom))"><div style="font-family:var(--head);font-size:20px;text-transform:uppercase;letter-spacing:.06em">PDF pronto ✓</div>' +
-    '<p class="pd-mini" style="margin:4px 0 12px">' + esc(nome) + ' · ' + Math.max(1, Math.round(blob.size / 1024)) + ' KB</p>' +
+    '<p class="pd-mini" style="margin:4px 0 12px">' + esc(nome) + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB</p>' +
     (podeShare ? '<button class="pd-btn full" id="pdShare">Compartilhar (WhatsApp, e-mail…)</button>' : '') +
     '<a class="pd-btn ' + (podeShare ? 'sec ' : '') + 'full" style="display:block;text-align:center;text-decoration:none;line-height:22px" href="' + url + '" target="_blank" rel="noopener">Abrir o PDF</a>' +
     '<button class="pd-btn sec full" id="pdFechaPronto">Fechar</button></div>';
-  document.body.appendChild(ov);
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   ov.addEventListener('click', function (e) { if (e.target === ov) fecharPronto(); });
   document.getElementById('pdFechaPronto').addEventListener('click', fecharPronto);
   var b = document.getElementById('pdShare');
-  if (b) b.addEventListener('click', function () {
-    var dados = { files: [file], title: titulo }; if (texto) dados.text = texto;
-    navigator.share(dados).then(function () { fecharPronto(); if (depois) depois(); }).catch(function (e) { if (e && e.name === 'AbortError') return; CTX.toast('Não deu para compartilhar: ' + (e && e.message || e) + '. Use "Abrir o PDF".', true); });
-  });
+  if (b) b.addEventListener('click', function () { compartilharArquivo(file, titulo, texto, depois); });
 }
+// v5.13: a página do PDF é montada dentro de uma caixa de 1 px (não aparece por trás do app); só a cópia usada pelo html2canvas fica aberta
+function caixaRender(larg) {
+  var velho = document.getElementById('pdRender'); if (velho) velho.remove();
+  var wrap = document.createElement('div'); wrap.id = 'pdRender';
+  wrap.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;z-index:-1';
+  var box = document.createElement('div'); box.style.cssText = 'width:' + larg + 'px;background:#fff';
+  wrap.appendChild(box); document.body.appendChild(wrap);
+  return { wrap: wrap, box: box };
+}
+function abreClone(doc) { var w = doc.getElementById('pdRender'); if (w) { w.style.width = 'auto'; w.style.height = 'auto'; w.style.overflow = 'visible'; } }
 async function gerarPdf(p) {
   await carregarH2P();
-  var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:0;top:0;width:720px;background:#fff;z-index:-1;pointer-events:none';
-  box.innerHTML = htmlPdf(p); document.body.appendChild(box);
+  var r = caixaRender(720), box = r.box;
+  box.innerHTML = htmlPdf(p);
   try {
     await fotosLocais(box);
-    var cv = await window.html2canvas(box, { scale: ESCALA_PDF, useCORS: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 720, windowWidth: 720 });
+    var cv = await window.html2canvas(box, { scale: ESCALA_PDF, useCORS: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 720, windowWidth: 720, onclone: abreClone });
     var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
     var larg = 190, alt = 277, pxPorMm = cv.width / larg, fatia = Math.floor(alt * pxPorMm), y = 0, pg = 0;
     while (y < cv.height) {
@@ -730,16 +767,17 @@ async function gerarPdf(p) {
       y += h;
     }
     return pdf.output('blob');
-  } finally { box.remove(); }
+  } finally { r.wrap.remove(); }
 }
 async function compartilhar(soBaixar) {
   var p = P.res; if (!p || P.gerando) return;
   P.gerando = true;
+  abrirEspera('Gerando o PDF do pedido'); progresso(1, 3, 'Montando o pedido…');
   try {
-    CTX.toast('Gerando o PDF…');
     var blob = await gerarPdf(p), nome = 'Pedido-Indiao-' + cod(p).replace(/\W+/g, '') + '.pdf';
+    progresso(3, 3, 'Pronto');
     entregarPdf(blob, nome, 'Pedido ' + cod(p), soBaixar ? '' : textoWhats(p), !soBaixar && !CELULAR ? whatsTexto : null);
-  } catch (e) { CTX.toast(e.message || 'Não consegui gerar o PDF', true); } finally { P.gerando = false; }
+  } catch (e) { fecharPronto(); CTX.toast(e.message || 'Não consegui gerar o PDF', true); } finally { P.gerando = false; }
 }
 function whatsTexto() {
   var p = P.res; if (!p) return;
@@ -821,38 +859,84 @@ function htmlTabela() {
   });
   return [capa, cond].concat(pags);
 }
-async function gerarTabelaPdf() {
+// v5.13 · tabela pronta antes do toque: o iPhone só abre o "Compartilhar" logo depois de um toque, e a tabela leva uns 8 s.
+// Por isso o app prepara a tabela do dia em segundo plano (ao abrir a aba Pedidos no celular) e guarda no aparelho (IndexedDB);
+// aí o botão abre o Compartilhar na hora. Se ainda não estiver pronta, mostra a tela de espera com a barra e depois o "PDF pronto".
+var TAB = { key: null, file: null, prom: null, onProg: null, timer: null };
+function hashTxt(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function tabNome() { return 'Tabela-Atacado-Indiao-' + new Date().toLocaleDateString('sv-SE') + '.pdf'; }
+function tabChave() {
+  if (!P.cat) return '';
+  return new Date().toLocaleDateString('sv-SE') + '|' + (gestor() ? '' : (D().me || '')) + '|' + hashTxt(tabProdutos().map(function (x) { return x.p.sku_base + ':' + x.pr.txt + ':' + (x.p.foto || ''); }).join('|'));
+}
+function idb() { return new Promise(function (ok, erro) { try { var r = indexedDB.open('crm-indiao', 1); r.onupgradeneeded = function () { r.result.createObjectStore('arq'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { erro(r.error); }; } catch (e) { erro(e); } }); }
+async function idbGet(k) { try { var db = await idb(); return await new Promise(function (ok) { var q2 = db.transaction('arq').objectStore('arq').get(k); q2.onsuccess = function () { ok(q2.result || null); }; q2.onerror = function () { ok(null); }; }); } catch (e) { return null; } }
+async function idbSet(k, v) { try { var db = await idb(); db.transaction('arq', 'readwrite').objectStore('arq').put(v, k); } catch (e) { /* sem espaço ou modo privado */ } }
+async function gerarTabelaPdf(onProg) {
   await carregarH2P();
   if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* segue com a fonte padrão */ } }
   var pags = htmlTabela(), pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none';
-  document.body.appendChild(box);
+  var r = caixaRender(794), box = r.box;
   try {
     for (var i = 0; i < pags.length; i++) {
+      if (onProg) onProg(i + 0.3, pags.length, 'Página ' + (i + 1) + ' de ' + pags.length);
       box.innerHTML = pags[i];
-      if (pags.length > 2) CTX.toast('Gerando a tabela: página ' + (i + 1) + ' de ' + pags.length + '…');
       await fotosLocais(box);
-      var cv = await window.html2canvas(box.firstChild, { scale: ESCALA_PDF, useCORS: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 794, height: 1123, windowWidth: 794, windowHeight: 1123 });
+      var cv = await window.html2canvas(box.firstChild, { scale: ESCALA_PDF, useCORS: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 794, height: 1123, windowWidth: 794, windowHeight: 1123, onclone: abreClone });
       if (i) pdf.addPage();
       pdf.addImage(cv.toDataURL('image/jpeg', 0.86), 'JPEG', 0, 0, 210, 297);
       cv.width = cv.height = 0;   // libera a memória (iPhone)
+      if (onProg) onProg(i + 1, pags.length, 'Página ' + (i + 1) + ' de ' + pags.length);
+      await new Promise(function (ok) { setTimeout(ok, 30); });   // deixa a tela respirar entre as páginas
     }
     return pdf.output('blob');
-  } finally { box.remove(); }
+  } finally { r.wrap.remove(); }
 }
-async function exportarTabela() {
+function prepararTabela(onProg) {
+  TAB.onProg = onProg || TAB.onProg;
+  if (TAB.prom) return TAB.prom;
+  var key = tabChave();
+  P.tabVend = gestor() ? '' : (D().me || '');
+  TAB.prom = gerarTabelaPdf(function (i, n, t) { if (TAB.onProg) TAB.onProg(i, n, t); }).then(function (blob) {
+    TAB.key = key; TAB.file = new File([blob], tabNome(), { type: 'application/pdf' });
+    idbSet('tabela', { key: key, blob: blob });
+    return TAB.file;
+  }).finally(function () { TAB.prom = null; TAB.onProg = null; });
+  return TAB.prom;
+}
+function exportarTabela() {
   if ((!gestor() && !TAB_VENDEDORES) || P.gerando) return;
+  var key = tabChave();
+  if (key && TAB.file && TAB.key === key) {   // já pronta: abre o Compartilhar no mesmo toque
+    if (podeCompartilhar(TAB.file)) { compartilharArquivo(TAB.file, 'Tabela de preços Indião Store'); return; }
+    entregarPdf(TAB.file, TAB.file.name, 'Tabela de preços Indião Store', '', null); return;
+  }
   P.gerando = true;
-  try {
-    CTX.toast('Atualizando preços e gerando a tabela…');
-    if (navigator.onLine) await carregarCatalogo(true); else await carregarCatalogo();
-    if (!tabProdutos().length) { CTX.toast('Nenhum produto com preço e estoque para a tabela', true); return; }
-    P.tabVend = gestor() ? '' : (D().me || '');
-    var blob = await gerarTabelaPdf(), nome = 'Tabela-Atacado-Indiao-' + new Date().toISOString().slice(0, 10) + '.pdf';
-    CTX.toast('Tabela pronta ✓');
-    entregarPdf(blob, nome, 'Tabela de preços Indião Store', '', null);
-  } catch (e) { CTX.toast((e && e.message) || 'Não consegui gerar a tabela', true); } finally { P.gerando = false; }
+  abrirEspera('Gerando a tabela de preços');
+  (async function () {
+    try {
+      progresso(0.2, 7, 'Atualizando os preços do Tiny…');
+      if (navigator.onLine && !TAB.prom) await carregarCatalogo(true); else await carregarCatalogo();
+      if (!tabProdutos().length) throw new Error('Nenhum produto com preço e estoque para a tabela');
+      var f = await prepararTabela(function (i, n, t) { progresso(i, n, t); });
+      entregarPdf(f, f.name, 'Tabela de preços Indião Store', '', null);
+    } catch (e) { fecharPronto(); CTX.toast((e && e.message) || 'Não consegui gerar a tabela', true); } finally { P.gerando = false; }
+  })();
+}
+function tabelaDeFundo() {
+  if (!CELULAR || (!gestor() && !TAB_VENDEDORES) || !navigator.onLine) return;
+  clearTimeout(TAB.timer);
+  TAB.timer = setTimeout(async function () {
+    try {
+      if (P.tela !== 'lista' || TAB.prom || P.gerando) return;
+      await carregarCatalogo();
+      var key = tabChave(); if (!key || TAB.key === key) return;
+      var g = await idbGet('tabela');
+      if (g && g.key === key && g.blob) { TAB.key = key; TAB.file = new File([g.blob], tabNome(), { type: 'application/pdf' }); return; }
+      if (P.tela !== 'lista' || P.gerando) return;
+      await prepararTabela(null);
+    } catch (e) { /* tenta de novo na próxima vez que abrir a aba */ }
+  }, 2500);
 }
 
 /* ---------- gestor: preços e condições ---------- */

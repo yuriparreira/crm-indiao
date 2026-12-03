@@ -94,3 +94,10 @@
 .pd-pre{width:100%;border-collapse:collapse;font-size:14px}
 .pd-pre td{padding:6px 4px;border-bottom:1px solid var(--gray-soft)}
 .pd-pre input{width:90px;padding:8px;border:1px solid var(--gray);border-radius:8px;font-size:15px}
+/* v5.13 · tela de espera do PDF (cobre o app inteiro) */
+.pd-ov.pd-espera{align-items:center;z-index:90;background:rgba(38,25,21,.72)}
+.pd-esp{background:var(--off);border-radius:18px;padding:20px 18px;width:calc(100% - 48px);max-width:380px;box-shadow:var(--shadow)}
+.pd-esp .t{font-family:var(--head);font-size:19px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
+.pd-barp{height:10px;border-radius:999px;background:var(--gray-soft);overflow:hidden}
+.pd-barp span{display:block;height:100%;background:var(--terra);border-radius:999px;transition:width .35s ease}
+#pdPronto{z-index:90}

@@ -89,3 +89,10 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - PDF (tabela e pedido) no iPhone: as fotos viram arquivo local antes de desenhar (o Safari bloqueava o PDF quando a foto já tinha aparecido no app), escala menor no iPhone e, quando o PDF fica pronto, abre o aviso "PDF pronto" com "Compartilhar" e "Abrir o PDF" (o iPhone só deixa compartilhar logo depois de um toque). Trava contra dois toques seguidos.
 - "‹ Voltar" no topo de cada tela do app de pedido (Pedidos, Lojas, Loja, Produtos, Vendas…) e "‹ Mais" nas telas abertas pelo menu Mais no celular.
 - "+ Cadastrar loja nova" também na lista da aba Pedidos. Confere se já existe: pelo CNPJ (no app e no banco) e por nome parecido ("Já existe?" com as lojas parecidas para abrir).
+
+## v5.13 (03/12/2026) · PDF no iPhone sem travar, natureza pela IE, parcelas, pessoa física e pedido sem NF (Yuri)
+- Tabela em PDF: o app prepara a tabela do dia em segundo plano ao abrir a aba Pedidos no celular (guarda no aparelho); o botão abre o Compartilhar do iPhone na hora. Se ainda não estiver pronta, aparece uma tela de espera que cobre o app, com barra de progresso, e depois "PDF pronto" com Compartilhar. As páginas são montadas numa caixa de 1 px (não aparecem mais por trás do app). PDF do pedido com a mesma tela de espera.
+- Tiny (pedido-tiny v1.6): natureza pela IE do cliente no Tiny (com IE 339314093; sem IE/ISENTO/CPF 339314035); conta "IS - Sicoob" no pedido e nas parcelas; parcela sempre (à vista = 0 dia).
+- PDF do pedido mostra a razão social e CPF/CNPJ.
+- Loja nova aceita CPF (lojista pessoa física, sem consulta à Receita).
+- Pedido do Tiny sem NF cria a loja e o pós-venda (tiny-consulta v1.5 + crm_tiny_pedidos_clientes). SQL: `sql/crm_v5_13_natureza_pf_sem_nf.sql`.
