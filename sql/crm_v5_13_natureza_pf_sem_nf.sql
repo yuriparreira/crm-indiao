@@ -11,5 +11,5 @@ update public.b2b_config set natureza_tiny_id = '339314093', natureza_sem_ie_tin
 --   crm_tiny_ingest: a linha "if length(doc) <> 14 ..." ganhou "and not (length(doc) = 11 and vendedor da nota em vendedores_atacado_tiny)".
 --   b2b_conta_nova: aceita CPF (11 números).
 -- Pedido do Tiny sem NF (Yuri, 03/12): crm_tiny_pedidos.cliente_dados (jsonb) e função crm_tiny_pedidos_clientes(), chamada pelo tiny-consulta v1.5
---   a cada hora: cria loja + pós-venda (CNPJ, ou CPF com vendedor do atacado; 5 peças ou mais; não cancelado). 1ª rodada: Flavio Alberto Lozano Ltda (T-0039).
+--   a cada hora: cria loja + pós-venda (CNPJ, ou CPF com vendedor do atacado; 5 peças ou mais; não cancelado). 1ª rodada: 1 loja nova.
 -- pedido_json devolve razao_social (PDF do pedido).

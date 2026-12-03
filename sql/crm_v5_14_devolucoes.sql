@@ -14,3 +14,8 @@
 -- Desfazer: update crm_nf_vendas n set devolvido = 0, anulada = false, anulada_motivo = null; delete from crm_nf_devolucoes;
 --   update pos_venda v set n_pedidos = b.n_pedidos, total = b.total, primeiro_pedido = b.primeiro_pedido, ultimo_pedido = b.ultimo_pedido, status = b.status from bkp_pos_venda_20261203 b where b.id = v.id;
 --   update portal_acessos a set ativo = b.ativo from bkp_portal_acessos_20261203 b where b.email = a.email;
+
+-- v5.15 (03/12, Yuri: caso de troca): crm_devolucao_alocar(nf) abate a devolução da venda que tem os mesmos itens (portal_compras x itens da
+-- devolução), depois da mais recente; crm_devolucao_ingest usa a alocação nova; crm_devolucoes_reprocessar() zera e reaplica tudo (rodada em 03/12).
+-- tiny-sync v1.2: nota com CPF só é aberta quando o vendedor da nota (na lista do Tiny) é do atacado; { so_cpf: true } reprocessou 06/2025 a 12/2026
+-- (1.147 notas, 974 CPF puladas, 1 lojista pessoa física novo).
