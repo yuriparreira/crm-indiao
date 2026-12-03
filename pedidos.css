@@ -115,3 +115,8 @@
 .pd-at .tx small{font-size:13px;color:var(--muted);font-weight:500}
 .pd-at .ch{font-size:24px;line-height:1;color:var(--muted)}
 @media (min-width:760px){.pd-atalhos{grid-template-columns:repeat(3,1fr)}.pd-at{flex-direction:column;align-items:flex-start;padding:16px 18px;min-height:132px}.pd-at .ch{display:none}.pd-at .tx b{font-size:16px}}
+
+/* v5.25 rodapé com dois botões (Repetir último + Começar pedido) */
+.pd-foot .in.duo{padding:10px}
+.pd-foot .in.duo>.pd-btn{flex:1 1 0;min-width:0;white-space:nowrap;height:50px;min-height:50px;padding:0 10px;margin:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.pd-foot .in .pd-btn.sec{background:transparent;color:#fff;border:1px solid rgba(248,244,243,.35)}

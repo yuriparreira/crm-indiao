@@ -85,7 +85,17 @@ async function baixarCatalogo(sb) {
   Object.keys(est).forEach(function (k) { est[k].forEach(function (x) { if (x.atualizado_em && (!maisNovo || x.atualizado_em > maisNovo)) maisNovo = x.atualizado_em; }); });
   P.cat = { prods: prods, precos: precos, est: est, cfg: q(r[3]) || {}, em: new Date().toISOString(), estoqueEm: maisNovo };
   lsSet(LS_CAT, P.cat);
+  guardarFotos(prods);
   return P.cat;
+}
+// v5.25: com internet, baixa as fotos de todos os produtos para o celular (o service worker guarda) e assim elas aparecem sem internet
+var FOTOS_EM = 0;
+function guardarFotos(prods) {
+  if (!online() || !('serviceWorker' in navigator) || Date.now() - FOTOS_EM < 30 * 60000) return;
+  FOTOS_EM = Date.now();
+  var urls = prods.map(function (p) { return p.img; }).filter(Boolean), i = 0;
+  var proxima = function () { if (i >= urls.length || !online()) return; var u = urls[i++]; fetch(u, { mode: 'cors', credentials: 'omit' }).catch(function () {}).then(function () { setTimeout(proxima, 150); }); };
+  setTimeout(proxima, 1500);
 }
 async function carregarContas() {
   if (P.contas) return P.contas;
@@ -162,7 +172,7 @@ function voltarDe(t) {
   var v = V[t]; return v ? '<button class="pd-back" data-pd="' + v[0] + '" aria-label="Voltar para ' + v[1] + '"><span aria-hidden="true">‹</span> ' + v[1] + '</button>' : '';
 }
 function pintar(h) { var r = root(); if (!r) return; var nova = P._ultima !== P.tela; P._ultima = P.tela; r.innerHTML = '<div class="pd">' + voltarDe(P.tela) + faixaRede() + h + '</div>'; if (nova) window.scrollTo(0, 0); }
-function rodape(h) { return '<div class="pd-foot"><div class="in">' + h + '</div></div>'; }
+function rodape(h, cls) { return '<div class="pd-foot"><div class="in' + (cls ? ' ' + cls : '') + '">' + h + '</div></div>'; }
 
 /* ---------- 0. lista ---------- */
 async function telaLista() {
@@ -458,7 +468,7 @@ function telaFicha() {
     '</div>';
   if (gestor() && online() && !lojaPendente(P.loja.conta.id)) h += '<button class="pd-btn sec full" data-pd="condicoes">Condições desta loja (gestor)</button>';
   h += '<button class="pd-btn sec full" data-pd="trocarLoja">Trocar de loja</button>';
-  h += rodape((up ? '<button class="pd-btn sec" data-pd="repetir">Repetir último</button>' : '<div class="tt"><b>Tudo certo?</b><small>Agora escolha os produtos</small></div>') + '<button class="pd-btn" data-pd="comecar">Começar pedido ›</button>');
+  h += rodape((up ? '<button class="pd-btn sec" data-pd="repetir">↻ Repetir último</button>' : '<div class="tt"><b>Tudo certo?</b><small>Agora escolha os produtos</small></div>') + '<button class="pd-btn" data-pd="comecar">Começar pedido ›</button>', up ? 'duo' : '');
   pintar(h);
 }
 
