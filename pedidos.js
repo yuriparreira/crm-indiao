@@ -7,6 +7,11 @@ var ORDEM_TAM = ['PP', 'P', 'M', 'G', 'GG', 'G1', 'G2', 'G3', 'XG', 'Único'];
 var GRADE_PADRAO = { P: 1, M: 2, G: 2, GG: 1, G1: 1 };
 var PORTAL = 'https://lojistas.indiaostore.com.br/';
 var ST = { rascunho: 'Rascunho', orcamento: 'Orçamento', aguardando_liberacao: 'Aguardando liberação', aprovado: 'Aprovado', no_tiny: 'No Tiny', faturado: 'Faturado', cancelado: 'Cancelado', erro: 'Precisa de atenção' };
+var ICO_AT = {
+  loja: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-4h4v4"/></svg>',
+  pdf: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="M9 15l3 3 3-3"/></svg>',
+  preco: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>'
+};
 var LS_CAT = 'pd_cat_v1', LS_RASC = 'pd_rascunho_v1', LS_REC = 'pd_recentes_v1';
 
 function esc(s) { return CTX.esc(s); }
@@ -165,9 +170,13 @@ async function telaLista() {
       '<div class="l2">' + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + ' · ' + p.pecas + ' peças · <b>' + brl(p.total) + '</b> · ' + esc(p.vendedor) + ' · ' + br(p.criado_em) + '</div></button>';
   }).join('');
   // v5.10: texto das condições aprovado pelo Yuri (03/12); todos que tiram pedido exportam a tabela
-  h += '<button class="pd-btn sec full" data-pd="lojaNovaLista">+ Cadastrar loja nova</button>';
-  if (gestor() || TAB_VENDEDORES) h += '<button class="pd-btn sec full" data-pd="tabelaPdf">Tabela de preços em PDF (para o lojista)</button>';
-  if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Preços de atacado</button>';
+  // v5.18: atalhos em cartões com ícone (grade de 3 no computador, lista no celular)
+  var at = [['lojaNovaLista', 'loja', 'Cadastrar loja nova', 'Busca o CNPJ na Receita e cria no Tiny']];
+  if (gestor() || TAB_VENDEDORES) at.push(['tabelaPdf', 'pdf', 'Tabela de preços', 'PDF para mandar ao lojista']);
+  if (gestor()) at.push(['precos', 'preco', 'Preços de atacado', 'Lista do Tiny, ao vivo']);
+  h += '<div class="pd-lbl" style="margin-top:22px">Atalhos</div><div class="pd-atalhos">' + at.map(function (a) {
+    return '<button class="pd-at" data-pd="' + a[0] + '"><span class="ic">' + ICO_AT[a[1]] + '</span><span class="tx"><b>' + a[2] + '</b><small>' + a[3] + '</small></span><span class="ch">›</span></button>';
+  }).join('') + '</div>';
   h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
   pintar(h);
   tabelaDeFundo();
