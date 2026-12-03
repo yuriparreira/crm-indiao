@@ -363,3 +363,9 @@ alter table public.pedidos add column if not exists codigo text unique;         
 -- b2b_preco_sku(sku): lista do Tiny com a tabela do CRM de reserva (ou o contrário, com fonte_preco = 'crm')
 -- pedido_salvar passa a usar b2b_preco_sku (aplicado como crm_v5_2b_pedido_salvar_preco_sku)
 select cron.schedule('tiny-precos-atacado', '5 11-22 * * 1-6', $$select public.tiny_estoque_chamar('{"acao":"precos"}'::jsonb)$$);
+
+-- ===== v5.2c (03/12/2026): envio automático ao Tiny LIGADO com o aprovo do Yuri =====
+-- pedido_tiny_chamar(): chama a Edge Function pedido-tiny com a chave do cofre
+-- update b2b_config set envio_tiny_ativo = true where id = 1;
+-- select cron.schedule('pedido-tiny-reenvio', '*/10 11-22 * * 1-6', $$select public.pedido_tiny_chamar('{}'::jsonb) where exists (select 1 from public.pedidos where status = 'aprovado' and tiny_id is null)$$);
+-- Desligar: update b2b_config set envio_tiny_ativo = false where id = 1;
