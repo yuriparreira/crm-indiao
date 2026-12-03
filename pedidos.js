@@ -222,7 +222,8 @@ var ST_TINY_FAT = ['Faturado', 'Enviado', 'Entregue'];
 function abasPedidos(on) {
   return '<div class="pd-chips"><button class="pd-chip' + (on === 'app' ? ' on' : '') + '" data-pd="voltarLista">Pedidos do app</button><button class="pd-chip' + (on === 'vendas' ? ' on' : '') + '" data-pd="vendas">' + (gestor() ? 'Vendas no Tiny' : 'Minhas vendas no Tiny') + '</button></div>';
 }
-function corTiny(st) { return st === 'Cancelado' ? 'cancelado' : ST_TINY_FAT.indexOf(st) >= 0 ? 'no_tiny' : ST_TINY_ABERTO.indexOf(st) >= 0 ? 'aguardando_liberacao' : 'rascunho'; }
+function cancTiny(st) { return st === 'Cancelado' || st === 'Excluído'; }   // v5.27: excluído no Tiny conta como cancelado
+function corTiny(st) { return cancTiny(st) ? 'cancelado' : ST_TINY_FAT.indexOf(st) >= 0 ? 'no_tiny' : ST_TINY_ABERTO.indexOf(st) >= 0 ? 'aguardando_liberacao' : 'rascunho'; }
 async function telaVendas() {
   P.tela = 'vendas';
   pintar('<h2>Pedidos</h2>' + abasPedidos('vendas') + '<p class="sub">Carregando do Tiny…</p>');
@@ -240,11 +241,11 @@ function pintarVendas() {
   var todos = P.vendas || [], vends = [];
   todos.forEach(function (v) { if (vends.indexOf(v.vendedor_tiny) < 0) vends.push(v.vendedor_tiny); });
   var lst = todos.filter(function (v) { return !P.fVend || v.vendedor_tiny === P.fVend; });
-  var mes = new Date().toISOString().slice(0, 7), doMes = lst.filter(function (v) { return String(v.data || '').slice(0, 7) === mes && v.situacao !== 'Cancelado' && !devolvido(v); });
+  var mes = new Date().toISOString().slice(0, 7), doMes = lst.filter(function (v) { return String(v.data || '').slice(0, 7) === mes && !cancTiny(v.situacao) && !devolvido(v); });
   var soma = function (a) { return a.reduce(function (s, v) { return s + Number(v.valor || 0); }, 0); };
   var abertos = lst.filter(function (v) { return ST_TINY_ABERTO.indexOf(v.situacao) >= 0 && !devolvido(v); });
   var f = P.fSit || 'todos';
-  var vis = lst.filter(function (v) { return f === 'todos' ? true : f === 'aberto' ? ST_TINY_ABERTO.indexOf(v.situacao) >= 0 : f === 'fat' ? ST_TINY_FAT.indexOf(v.situacao) >= 0 : v.situacao === 'Cancelado'; });
+  var vis = lst.filter(function (v) { return f === 'todos' ? true : f === 'aberto' ? ST_TINY_ABERTO.indexOf(v.situacao) >= 0 : f === 'fat' ? ST_TINY_FAT.indexOf(v.situacao) >= 0 : cancTiny(v.situacao); });
   var em = todos.reduce(function (m, v) { return v.atualizado_em > m ? v.atualizado_em : m; }, '');
   var h = '<h2>Pedidos</h2>' + abasPedidos('vendas') +
     '<p class="sub">Pedidos de venda do Tiny ' + (veTodas() ? 'de toda a equipe' + (P.sup && !gestor() ? ' (você é supervisor)' : '') : 'em que você é o vendedor') + ' · últimos 120 dias' + (em ? ' · atualizado ' + hora(em) : '') + '</p>';
