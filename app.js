@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.18';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.19';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -44,7 +44,7 @@ var RPC = {
 function traduzErro(m) {
   m = String(m || '');
   if (/JWT|token/i.test(m)) return 'Sua sessão expirou. Recarregue a página e entre de novo.';
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sem conexão com a internet. Tente de novo.';
+  if (/Failed to fetch|NetworkError|network|Load failed|Sem conexão/i.test(m)) return 'Sem conexão com a internet. Tente de novo.';
   if (/row-level security/i.test(m)) return 'Você não tem permissão para essa alteração.';
   if (/leads_um_aberto_por_conta/.test(m)) return 'Esta loja já tem um lead aberto.';
   return m;
@@ -1530,11 +1530,30 @@ function falhaCarga(msg) {
 function sair() { sb.auth.signOut().then(function () { location.hash = ''; location.reload(); }); }
 document.getElementById('sair').addEventListener('click', sair);
 
+var OFFLINE = false;
+function erroDeRede(e) { return !navigator.onLine || /Sem conexão|Failed to fetch|NetworkError|Load failed|network|timeout/i.test(String((e && e.message) || e || '')); }
+function sessaoGuardada() { try { var k = 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token'; var v = JSON.parse(localStorage.getItem(k) || 'null'); return !!(v && (v.refresh_token || (v.currentSession && v.currentSession.refresh_token))); } catch (e) { return false; } }
+function faixaOffline() {
+  var b = document.getElementById('offbar'); var on = OFFLINE || !navigator.onLine;
+  if (!on) { if (b) b.remove(); document.body.classList.remove('sem-rede'); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'offbar'; document.body.appendChild(b); }
+  var em = localStorage.getItem('crm_boot_em'), d = em ? new Date(em) : null;
+  b.textContent = 'Sem internet · dados deste celular' + (d ? ' de ' + d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · pedidos saem quando a rede voltar';
+  document.body.classList.add('sem-rede');
+}
+window.addEventListener('offline', faixaOffline);
+window.addEventListener('online', function () { if (!LOGADO) { if (sessaoGuardada()) location.reload(); return; } if (OFFLINE) { OFFLINE = false; toast('Internet de volta. Toque em Atualizar para ver os dados novos.'); } faixaOffline(); });
+// sinal fraco que volta sem o evento "online": a cada minuto, tenta renovar o login; deu certo, sai do modo sem internet
+setInterval(function () {
+  if (!OFFLINE || !navigator.onLine) return;
+  sb.auth.getSession().then(function (r) { if (r && r.data && r.data.session) { OFFLINE = false; faixaOffline(); toast('Internet de volta. Toque em Atualizar para ver os dados novos.'); window.dispatchEvent(new Event('online')); } }).catch(function () {});
+}, 60000);
 function iniciar() {
   document.getElementById('view').innerHTML = '<div class="boot"><div>' + penaSvg() + '<p>Carregando o CRM…</p></div></div>';
   // v5.0: sem internet, abre com a última cópia guardada neste celular (vendedor em campo)
-  var boot = call('crmReload').then(function (nd) { try { localStorage.setItem('crm_boot_v1', JSON.stringify(nd)); } catch (e) { /* sem espaço */ } return nd; })
-    .catch(function (e) { var c = null; try { c = JSON.parse(localStorage.getItem('crm_boot_v1') || 'null'); } catch (x) { c = null; } if (c && !navigator.onLine) { setTimeout(function () { toast('Sem internet: mostrando a última cópia deste celular'); }, 800); return c; } throw e; });
+  // v5.19: sem internet (ou sinal que não carrega), abre com a última cópia guardada; a faixa "Sem internet" fica no topo até a rede voltar
+  var boot = call('crmReload').then(function (nd) { try { localStorage.setItem('crm_boot_v1', JSON.stringify(nd)); localStorage.setItem('crm_boot_em', new Date().toISOString()); } catch (e) { /* sem espaço */ } OFFLINE = false; faixaOffline(); return nd; })
+    .catch(function (e) { var c = null; try { c = JSON.parse(localStorage.getItem('crm_boot_v1') || 'null'); } catch (x) { c = null; } if (c && erroDeRede(e)) { OFFLINE = true; faixaOffline(); return c; } throw e; });
   Promise.all([boot, carregarRotas().catch(function () { return []; }), carregarMetas().catch(function () { return null; }), carregarTitulos()]).then(function (res) {
     var nd = res[0];
     D = nd; indexLists(); LOGADO = true;
@@ -1543,7 +1562,7 @@ function iniciar() {
     document.getElementById('bnav').classList.remove('hidden');
     var h = location.hash.slice(1);
     if (['hoje', 'funil', 'prosp', 'clientes', 'painel', 'visitas', 'placar', 'mais', 'pedidos'].indexOf(h) >= 0) S.tab = h;
-    if (!PED_OK) { PED_OK = true; initPedidos({ sb: sb, D: function () { return D; }, toast: toast, esc: esc }); }
+    if (!PED_OK) { PED_OK = true; initPedidos({ sb: sb, D: function () { return D; }, toast: toast, esc: esc, offline: function () { return OFFLINE; } }); }
     render();
   }).catch(function (e) {
     var m = (e && e.message) || '';
@@ -1557,6 +1576,9 @@ function iniciar() {
   sb.auth.onAuthStateChange(function (ev, session) {
     if (session && session.user) {
       if (!iniciado) { iniciado = true; if (location.hash.indexOf('access_token') >= 0) history.replaceState(null, '', location.pathname); setTimeout(iniciar, 0); }
+    } else if (ev === 'INITIAL_SESSION' && !iniciado && sessaoGuardada() && localStorage.getItem('crm_boot_v1')) {
+      // v5.19: login vencido e sem internet para renovar (o Supabase guarda a sessão): abre com a cópia do celular; renova quando a rede voltar
+      iniciado = true; OFFLINE = true; setTimeout(iniciar, 0);
     } else if (ev === 'INITIAL_SESSION' || ev === 'SIGNED_OUT') { iniciado = false; telaLogin(erro); }
   });
 })();

@@ -12,6 +12,9 @@ var ICO_AT = {
   pdf: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="M9 15l3 3 3-3"/></svg>',
   preco: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>'
 };
+// v5.19: "sem internet" = celular sem rede ou o CRM aberto com a cópia guardada (login vencido sem sinal)
+function online() { return navigator.onLine && !(CTX && CTX.offline && CTX.offline()); }
+function erroRede(e) { return /Load failed|Failed to fetch|NetworkError|network|Sem conexão|timeout/i.test(String((e && e.message) || e || '')); }
 var LS_CAT = 'pd_cat_v1', LS_RASC = 'pd_rascunho_v1', LS_REC = 'pd_recentes_v1';
 
 function esc(s) { return CTX.esc(s); }
@@ -44,7 +47,7 @@ function gestor() { return papel() === 'gestor'; }
 async function carregarCatalogo(forcar) {
   var c = lsGet(LS_CAT, null);
   if (c && !forcar && P.cat) return P.cat;
-  if (!navigator.onLine && c) { P.cat = c; return c; }
+  if (!online() && c) { P.cat = c; return c; }
   var sb = CTX.sb;
   try { return await baixarCatalogo(sb); } catch (e) { if (c) { P.cat = c; return c; } throw e; }
 }
@@ -73,7 +76,7 @@ async function baixarCatalogo(sb) {
 async function carregarContas() {
   if (P.contas) return P.contas;
   var sb = CTX.sb;
-  if (!navigator.onLine) { P.contas = lsGet('pd_contas_v1', null); if (P.contas) return P.contas; throw new Error('Sem internet e sem a lista de lojas neste celular. Abra Pedidos uma vez com internet.'); }
+  if (!online()) { P.contas = lsGet('pd_contas_v1', null); if (P.contas) return P.contas; throw new Error('Sem internet e sem a lista de lojas neste celular. Abra Pedidos uma vez com internet.'); }
   var r = await Promise.all([
     sb.from('contas').select('id,nome,cidade,uf,cnpj,whatsapp,segmento').order('nome').limit(3000),
     sb.from('pos_venda').select('conta_id,ultimo_pedido,vendedor'),
@@ -132,7 +135,7 @@ function passos(n) {
   return '<div class="pd-steps">' + t.map(function (x, i) { return '<span class="' + (i + 1 === n ? 'on' : i + 1 < n ? 'ok' : '') + '">' + (i + 1) + '. ' + x + '</span>'; }).join('') + '</div>';
 }
 function faixaRede() {
-  if (navigator.onLine) return '';
+  if (online()) return '';
   return '<div class="pd-net">Sem internet. Você pode montar o pedido; ele fica salvo neste celular e é enviado quando a internet voltar.</div>';
 }
 // v5.12: botão "‹ Voltar" no topo de cada tela (no iPhone instalado não há o voltar do navegador)
@@ -149,7 +152,7 @@ function rodape(h) { return '<div class="pd-foot"><div class="in">' + h + '</div
 async function telaLista() {
   P.tela = 'lista';
   pintar('<h2>Pedidos</h2><p class="sub">Carregando…</p>');
-  if (navigator.onLine) { try { await carregarLista(); lsSet('pd_lista_v1', P.lista); } catch (e) { P.lista = P.lista || lsGet('pd_lista_v1', []); CTX.toast(e.message, true); } }
+  if (online()) { try { await carregarLista(); lsSet('pd_lista_v1', P.lista); } catch (e) { P.lista = P.lista || lsGet('pd_lista_v1', []); CTX.toast(e.message, true); } }
   else P.lista = P.lista || lsGet('pd_lista_v1', []);
   var r = lsGet(LS_RASC, null);
   var fil = P.filtro, lst = (P.lista || []).filter(function (p) {
@@ -192,7 +195,7 @@ function corTiny(st) { return st === 'Cancelado' ? 'cancelado' : ST_TINY_FAT.ind
 async function telaVendas() {
   P.tela = 'vendas';
   pintar('<h2>Pedidos</h2>' + abasPedidos('vendas') + '<p class="sub">Carregando do Tiny…</p>');
-  if (navigator.onLine) {
+  if (online()) {
     try {
       var r = await Promise.all([CTX.sb.from('crm_tiny_pedidos').select('*').order('data', { ascending: false }).order('numero', { ascending: false }).limit(400), CTX.sb.rpc('crm_titulos_resumo')]);
       P.vendas = q(r[0]) || []; P.tit = (r[1] && r[1].data) || P.tit || {}; lsSet('pd_vendas_v1', P.vendas);
@@ -276,13 +279,13 @@ async function escolherLoja(id) {
   pintar(passos(1) + '<p class="sub">Abrindo a loja…</p>');
   var guard = lsGet('pd_lojas_v1', {});
   try {
-    if (navigator.onLine) { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: id })); guard[id] = P.loja; var ks = Object.keys(guard); if (ks.length > 40) delete guard[ks[0]]; lsSet('pd_lojas_v1', guard); }
+    if (online()) { P.loja = q(await CTX.sb.rpc('b2b_loja', { p_conta: id })); guard[id] = P.loja; var ks = Object.keys(guard); if (ks.length > 40) delete guard[ks[0]]; lsSet('pd_lojas_v1', guard); }
     else {
       var c = (P.contas || []).filter(function (x) { return x.id === id; })[0];
       P.loja = guard[id] || { conta: c, novo: !(c && c.cliente), condicoes: null, pos_venda: c && c.cliente ? { n_pedidos: null, ultimo_pedido: c.cliente.ultimo_pedido } : null, ultima_nf: null, ultimo_pedido: null };
     }
-    await carregarCatalogo(navigator.onLine);
-    if (gestor() && navigator.onLine && !P.vendedores) { try { P.vendedores = q(await CTX.sb.rpc('pedido_vendedores')) || []; } catch (x) { P.vendedores = []; } }
+    await carregarCatalogo(online());
+    if (gestor() && online() && !P.vendedores) { try { P.vendedores = q(await CTX.sb.rpc('pedido_vendedores')) || []; } catch (x) { P.vendedores = []; } }
   } catch (e) { CTX.toast(e.message, true); return telaLoja(); }
   var rec = lsGet(LS_REC, []).filter(function (x) { return x !== id; }); rec.unshift(id); lsSet(LS_REC, rec.slice(0, 6));
   telaFicha();
@@ -294,7 +297,7 @@ function telaLojaNova(reset) {
   if (reset || !P.nova) { var dg0 = String(P.busca || '').replace(/\D/g, ''); P.nova = { cnpj: dg0.length === 14 ? dg0 : '', dados: {}, receita: null, msg: '' }; }
   P.tela = 'lojaNova';
   var N = P.nova, d = N.dados, r = N.receita;
-  if (!navigator.onLine) { pintar(passos(1) + '<h2>Loja nova</h2><div class="pd-warn">Para cadastrar uma loja nova precisa de internet (Receita e Tiny). Você pode montar o pedido de uma loja já cadastrada sem internet.</div><button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>'); return; }
+  if (!online()) { pintar(passos(1) + '<h2>Loja nova</h2><div class="pd-warn">Para cadastrar uma loja nova precisa de internet (Receita e Tiny). Você pode montar o pedido de uma loja já cadastrada sem internet.</div><button class="pd-btn sec full" data-pd="voltarLoja">Voltar</button>'); return; }
   var h = passos(1) + '<h2>Loja nova</h2><p class="sub">Digite o CNPJ (ou o CPF, se for lojista pessoa física): com CNPJ o app busca os dados na Receita. Confira, complete e salve. A loja entra no CRM e no Tiny na hora.</p>' +
     '<div class="pd-row2" style="gap:8px"><input class="pd-in" id="nvCnpj" inputmode="numeric" placeholder="CNPJ ou CPF (só números)" value="' + esc(N.cnpj) + '" style="max-width:none;flex:1"><button class="pd-btn" data-pd="buscarCnpj">Buscar</button></div>';
   if (N.msg) h += '<div class="pd-warn">' + N.msg + '</div>';
@@ -577,10 +580,7 @@ function corpo(acao) {
     valor_frete: ped.entrega === 'Entrega Indião' ? ped.valor_frete : 0, desconto_pct: ped.desconto_pct, obs: ped.obs, obs_interna: ped.obs_interna, acao: acao,
     itens: Object.keys(ped.itens).map(function (s) { return { sku: s, qtd: ped.itens[s] }; }) };
 }
-async function salvar(acao) {
-  lerRevisar();
-  if (acao !== 'rascunho' && P.ped.prazoLivre && aPrazo(P.ped.forma) && !diasPrazo(P.ped.prazo)) { CTX.toast('Digite o prazo negociado: dias separados por barra, ex.: 30/60/90.', true); return; }
-  if (!navigator.onLine) {
+function naFila(acao) {
     var fila = lsGet('pd_fila_v1', []); fila = fila.filter(function (x) { return x.origem_local !== P.ped.origem_local; }); fila.push(corpo(acao)); lsSet('pd_fila_v1', fila);
     if (acao === 'enviar') {
       localStorage.removeItem(LS_RASC); P.tela = 'fim';
@@ -588,8 +588,11 @@ async function salvar(acao) {
         '<button class="pd-btn full" data-pd="voltarLista">Ver pedidos</button>');
       P.ped = null;
     } else CTX.toast(acao === 'orcamento' ? 'Sem internet: orçamento salvo no celular. O PDF sai quando a internet voltar, em Pedidos.' : 'Sem internet: rascunho salvo no celular.');
-    return;
-  }
+}
+async function salvar(acao) {
+  lerRevisar();
+  if (acao !== 'rascunho' && P.ped.prazoLivre && aPrazo(P.ped.forma) && !diasPrazo(P.ped.prazo)) { CTX.toast('Digite o prazo negociado: dias separados por barra, ex.: 30/60/90.', true); return; }
+  if (!online()) return naFila(acao);
   var ROT = { enviar: 'Enviar pedido', rascunho: 'Rascunho', orcamento: 'Orçamento' };
   var bt = document.querySelector('[data-pd="' + acao + '"]'); if (bt) { bt.disabled = true; bt.textContent = acao === 'enviar' ? 'Enviando…' : 'Salvando…'; }
   try {
@@ -605,10 +608,14 @@ async function salvar(acao) {
     }
     else if (acao === 'orcamento') { localStorage.removeItem(LS_RASC); telaFim(r); }
     else { salvarLocal(); CTX.toast('Rascunho ' + cod(r) + ' salvo ✓'); if (bt) { bt.disabled = false; bt.textContent = ROT[acao]; } }
-  } catch (e) { CTX.toast(e.message, true); if (bt) { bt.disabled = false; bt.textContent = ROT[acao]; } }
+  } catch (e) {
+    if (bt) { bt.disabled = false; bt.textContent = ROT[acao]; }
+    if (erroRede(e)) return naFila(acao);   // sinal caiu no envio: guarda e manda depois
+    CTX.toast(e.message, true);
+  }
 }
 async function enviarFila() {
-  var fila = lsGet('pd_fila_v1', []); if (!fila.length || !navigator.onLine) return;
+  var fila = lsGet('pd_fila_v1', []); if (!fila.length || !online()) return;
   var resto = [], ok = 0;
   for (var i = 0; i < fila.length; i++) {
     try { await CTX.sb.rpc('pedido_salvar', { p: fila[i] }).then(q); ok++; } catch (e) { resto.push(fila[i]); }
@@ -950,7 +957,7 @@ function exportarTabela() {
   (async function () {
     try {
       progresso(0.2, 7, 'Atualizando os preços do Tiny…');
-      if (navigator.onLine && !TAB.prom) await carregarCatalogo(true); else await carregarCatalogo();
+      if (online() && !TAB.prom) await carregarCatalogo(true); else await carregarCatalogo();
       if (!tabProdutos().length) throw new Error('Nenhum produto com preço e estoque para a tabela');
       var f = await prepararTabela(function (i, n, t) { progresso(i, n, t); });
       entregarPdf(f, f.name, 'Tabela de preços Indião Store', '', null);
@@ -958,7 +965,7 @@ function exportarTabela() {
   })();
 }
 function tabelaDeFundo() {
-  if (!CELULAR || (!gestor() && !TAB_VENDEDORES) || !navigator.onLine) return;
+  if (!CELULAR || (!gestor() && !TAB_VENDEDORES) || !online()) return;
   clearTimeout(TAB.timer);
   TAB.timer = setTimeout(async function () {
     try {
@@ -1090,6 +1097,8 @@ function onBlur(e) { if (e.target.dataset && e.target.dataset.pdi) pintarMatriz(
 /* ---------- entrada ---------- */
 export function initPedidos(ctx) {
   CTX = ctx;
+  // v5.19: erro de rede vira aviso simples (o iPhone diz "Load failed")
+  var t0 = ctx.toast; ctx.toast = function (m, err) { if (err && erroRede(m)) m = 'Sem internet agora. O que está guardado no celular continua funcionando.'; t0(m, err); };
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
   document.addEventListener('focusout', onBlur);

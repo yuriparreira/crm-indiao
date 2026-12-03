@@ -479,3 +479,9 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 .pd-back span,.back-mais span{font-size:26px;line-height:1;margin-top:-3px}
 .back-mais{display:inline-flex}
 @media (min-width:960px){.back-mais{display:none}}
+
+/* v5.19 faixa sem internet */
+#offbar{position:fixed;left:0;right:0;top:0;z-index:300;background:#7A5418;color:#fff;font-size:12.5px;font-weight:600;text-align:center;height:calc(28px + env(safe-area-inset-top));padding:calc(6px + env(safe-area-inset-top)) 12px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+body.sem-rede{padding-top:28px}
+body.sem-rede .top{top:28px}
+@media (min-width:960px){body.sem-rede .tabs-d{top:92px}}
