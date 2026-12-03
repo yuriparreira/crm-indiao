@@ -96,3 +96,8 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 - PDF do pedido mostra a razão social e CPF/CNPJ.
 - Loja nova aceita CPF (lojista pessoa física, sem consulta à Receita).
 - Pedido do Tiny sem NF cria a loja e o pós-venda (tiny-consulta v1.5 + crm_tiny_pedidos_clientes). SQL: `sql/crm_v5_13_natureza_pf_sem_nf.sql`.
+
+## v5.14 (03/12/2026) · devoluções (Yuri)
+- Devolução total anula a venda; parcial abate o valor (NFs de devolução do Tiny + marcador "Devolvido" no pedido). Vendido, pós-venda, recompra, 1º pedido, conversão das visitas e linha do tempo usam o valor líquido. Loja sem venda válida fica Encerrado, com 0 pedidos, e sai do portal.
+- "Minhas vendas no Tiny": pedido com o marcador "Devolvido" ganha a etiqueta e sai do vendido do mês e do em aberto.
+- SQL e como desfazer: `sql/crm_v5_14_devolucoes.sql`.

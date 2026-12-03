@@ -1,8 +1,8 @@
 // CRM Indião · service worker v5.0 (03/12/2026): o app abre sem internet (vendedor em campo).
 // Código do app: rede primeiro, cópia guardada se não houver sinal. Bibliotecas e fontes: cópia guardada, atualiza em segundo plano.
 // Dados do Supabase não passam por aqui (o app guarda o que precisa no próprio celular).
-var CACHE = 'crm-indiao-v5.13';
-var BASE = ['./', './index.html', './style.css?v=5.12', './pedidos.css?v=5.13', './app.js?v=5.13', './pedidos.js?v=5.13', './manifest.json', './icone-180.png', './img/tabela/capa-fundo.jpg', './img/tabela/pena.png', './img/tabela/logo-branco.png', './img/tabela/logo-escuro.png'];
+var CACHE = 'crm-indiao-v5.14';
+var BASE = ['./', './index.html', './style.css?v=5.12', './pedidos.css?v=5.13', './app.js?v=5.14', './pedidos.js?v=5.14', './manifest.json', './icone-180.png', './img/tabela/capa-fundo.jpg', './img/tabela/pena.png', './img/tabela/logo-branco.png', './img/tabela/logo-escuro.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE).catch(function () { /* primeira visita sem tudo: segue */ }); }).then(function () { return self.skipWaiting(); }));
 });

@@ -191,13 +191,15 @@ async function telaVendas() {
   } else P.vendas = P.vendas || lsGet('pd_vendas_v1', []);
   pintarVendas();
 }
+// v5.14: pedido com o marcador "Devolvido" no Tiny é venda anulada: sai do vendido e do em aberto e ganha a etiqueta
+function devolvido(v) { return /devolvid/i.test(JSON.stringify(v.marcadores || '')); }
 function pintarVendas() {
   var todos = P.vendas || [], vends = [];
   todos.forEach(function (v) { if (vends.indexOf(v.vendedor_tiny) < 0) vends.push(v.vendedor_tiny); });
   var lst = todos.filter(function (v) { return !P.fVend || v.vendedor_tiny === P.fVend; });
-  var mes = new Date().toISOString().slice(0, 7), doMes = lst.filter(function (v) { return String(v.data || '').slice(0, 7) === mes && v.situacao !== 'Cancelado'; });
+  var mes = new Date().toISOString().slice(0, 7), doMes = lst.filter(function (v) { return String(v.data || '').slice(0, 7) === mes && v.situacao !== 'Cancelado' && !devolvido(v); });
   var soma = function (a) { return a.reduce(function (s, v) { return s + Number(v.valor || 0); }, 0); };
-  var abertos = lst.filter(function (v) { return ST_TINY_ABERTO.indexOf(v.situacao) >= 0; });
+  var abertos = lst.filter(function (v) { return ST_TINY_ABERTO.indexOf(v.situacao) >= 0 && !devolvido(v); });
   var f = P.fSit || 'todos';
   var vis = lst.filter(function (v) { return f === 'todos' ? true : f === 'aberto' ? ST_TINY_ABERTO.indexOf(v.situacao) >= 0 : f === 'fat' ? ST_TINY_FAT.indexOf(v.situacao) >= 0 : v.situacao === 'Cancelado'; });
   var em = todos.reduce(function (m, v) { return v.atualizado_em > m ? v.atualizado_em : m; }, '');
@@ -208,7 +210,7 @@ function pintarVendas() {
   h += '<div class="pd-chips">' + [['todos', 'Todos'], ['aberto', 'Em aberto'], ['fat', 'Faturados'], ['canc', 'Cancelados']].map(function (x) { return '<button class="pd-chip' + (f === x[0] ? ' on' : '') + '" data-pdfs="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   if (!vis.length) h += '<div class="pd-empty">Nenhum pedido aqui.</div>';
   h += vis.slice(0, 150).map(function (v) {
-    return '<button class="pd-card" data-pdtv="' + v.id_tiny + '"><div class="l1"><b>Nº ' + esc(v.numero) + ' · ' + esc(v.cliente || '') + '</b><span>' + tagTit(P.tit && P.tit[v.conta_id]) + '<span class="pd-st ' + corTiny(v.situacao) + '">' + esc(v.situacao || '') + '</span></span></div>' +
+    return '<button class="pd-card" data-pdtv="' + v.id_tiny + '"><div class="l1"><b>Nº ' + esc(v.numero) + ' · ' + esc(v.cliente || '') + '</b><span>' + tagTit(P.tit && P.tit[v.conta_id]) + (devolvido(v) ? '<span class="pd-st cancelado" style="text-decoration:none;background:#9B1C1C;color:#fff">Devolvido</span> ' : '') + '<span class="pd-st ' + corTiny(v.situacao) + '">' + esc(v.situacao || '') + '</span></span></div>' +
       '<div class="l2">' + br(v.data) + ' · <b>' + brl(v.valor) + '</b>' + (v.oc ? ' · OC ' + esc(v.oc) : '') + (v.forma_pagamento ? ' · ' + esc(v.forma_pagamento) : '') + (gestor() ? ' · ' + esc(String(v.vendedor_tiny || '').split(' ')[0]) : '') + (v.rastreio ? ' · rastreio ' + esc(v.rastreio) : '') + '</div></button>';
   }).join('');
   P.tela = 'vendas'; pintar(h);

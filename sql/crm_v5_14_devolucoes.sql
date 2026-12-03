@@ -1,0 +1,16 @@
+-- CRM v5.14 · 03/12/2026 · Comercial · APLICADO com o aprovo do Yuri (migrações crm_v5_14_devolucoes e crm_v5_14_devolvido_sem_nf)
+-- Conceito (Yuri, 03/12): devolução TOTAL anula a venda; devolução PARCIAL abate o valor.
+--  * crm_nf_vendas: devolvido (R$), anulada (bool), anulada_motivo.
+--  * crm_nf_devolucoes: NFs de entrada de devolução de venda lidas do Tiny (tiny-sync v1.2), com a NF de venda em que foram abatidas.
+--  * crm_devolucao_ingest(p): abate das NFs de venda da mesma loja, da mais recente (antes da devolução) para trás; NF com devolução >= valor - R$ 1 fica anulada.
+--  * crm_marcar_devolvidos(): pedido do Tiny com o marcador "Devolvido" anula a NF de venda dele quando não há NF de devolução registrada para ela
+--    (chamada pelo tiny-sync diário e pelo tiny-consulta de hora em hora).
+--  * crm_conta_recalc(conta): pós-venda pelas NFs válidas e líquidas; loja sem venda válida fica "Encerrado" com 0 pedidos (próximo pedido = 1º pedido)
+--    e o acesso ao portal é desligado.
+--  * crm_pv_vendido, crm_tiny_ingest, crm_timeline, crm_visitas_conversao, b2b_loja e crm_tiny_pedidos_clientes passaram a respeitar a venda anulada.
+--  * tiny-sync v1.2 também lê notas com CPF (lojista pessoa física; a regra fica no crm_tiny_ingest).
+-- Carga de 03/12: 34 NFs de devolução desde 06/2025 (8 de lojas do CRM, 26 de consumidor final sem loja, R$ 9.161,47).
+-- Cópia de antes: bkp_pos_venda_20261203, bkp_crm_nf_vendas_20261203, bkp_portal_acessos_20261203 (sem acesso pelo app).
+-- Desfazer: update crm_nf_vendas n set devolvido = 0, anulada = false, anulada_motivo = null; delete from crm_nf_devolucoes;
+--   update pos_venda v set n_pedidos = b.n_pedidos, total = b.total, primeiro_pedido = b.primeiro_pedido, ultimo_pedido = b.ultimo_pedido, status = b.status from bkp_pos_venda_20261203 b where b.id = v.id;
+--   update portal_acessos a set ativo = b.ativo from bkp_portal_acessos_20261203 b where b.email = a.email;
