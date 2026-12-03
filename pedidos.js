@@ -10,6 +10,7 @@ var ST = { rascunho: 'Rascunho', orcamento: 'Orçamento', pendente: 'Aguardando 
 var ICO_AT = {
   loja: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-4h4v4"/></svg>',
   pdf: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="M9 15l3 3 3-3"/></svg>',
+  livro: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7"/><path d="M9 11h5"/></svg>',
   preco: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>'
 };
 // v5.19: "sem internet" = celular sem rede ou o CRM aberto com a cópia guardada (login vencido sem sinal)
@@ -218,6 +219,7 @@ async function telaLista() {
   // v5.18: atalhos em cartões com ícone (grade de 3 no computador, lista no celular)
   var at = [['lojaNovaLista', 'loja', 'Cadastrar loja nova', 'Com ou sem internet · Receita opcional']];
   if (gestor() || TAB_VENDEDORES) at.push(['tabelaPdf', 'pdf', 'Tabela de preços', 'PDF para mandar ao lojista']);
+  at.push(['catalogos', 'livro', 'Catálogos', 'Os mesmos do portal, para o WhatsApp']);
   if (gestor()) at.push(['precos', 'preco', 'Preços de atacado', 'Lista do Tiny, ao vivo']);
   h += '<div class="pd-lbl" style="margin-top:22px">Atalhos</div><div class="pd-atalhos">' + at.map(function (a) {
     return '<button class="pd-at" data-pd="' + a[0] + '"><span class="ic">' + ICO_AT[a[1]] + '</span><span class="tx"><b>' + a[2] + '</b><small>' + a[3] + '</small></span><span class="ch">›</span></button>';
@@ -630,8 +632,11 @@ function telaRevisar() {
     (t.desc ? '<div class="row"><span>Desconto (' + ped.desconto_pct + '%)</span><b>− ' + brl(t.desc) + '</b></div>' : '') +
     '<div class="row"><span>Entrega</span><b>' + (ped.entrega === 'FOB' ? 'FOB' : t.frete ? brl(t.frete) : 'sem custo') + '</b></div>' +
     '<div class="row big"><span>TOTAL</span><span>' + brl(t.total) + '</span></div></div>';
-  h += '<div class="pd-bar"><button class="pd-btn sec" data-pd="voltarProdutos">‹ Produtos</button><button class="pd-btn sec" data-pd="rascunho">Rascunho</button><button class="pd-btn sec" data-pd="orcamento"' + (t.pecas ? '' : ' disabled') + '>Orçamento</button></div>';
-  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.forma ? ' · ' + esc(textoPag(ped)) : ' · escolha o pagamento') + '</small></div><button class="pd-btn" data-pd="enviar"' + (ped.forma && t.pecas && (!escolheVend() || ped.vendedor || !online()) ? '' : ' disabled') + '>Enviar pedido</button>');
+  h += '<div class="pd-bar"><button class="pd-btn sec" data-pd="voltarProdutos">‹ Produtos</button><button class="pd-btn sec" data-pd="rascunho">Rascunho</button></div>';
+  // v5.33: Orçamento fica na barra fixa, ao lado de Enviar pedido
+  h += rodape('<div class="tt"><b>' + brl(t.total) + '</b><small>' + t.pecas + ' peças' + (ped.forma ? ' · ' + esc(textoPag(ped)) : ' · escolha o pagamento') + '</small></div>' +
+    '<button class="pd-btn sec" data-pd="orcamento"' + (t.pecas ? '' : ' disabled') + '>Orçamento</button>' +
+    '<button class="pd-btn" data-pd="enviar"' + (ped.forma && t.pecas && (!escolheVend() || ped.vendedor || !online()) ? '' : ' disabled') + '>Enviar pedido</button>', 'tres');
   pintar(h);
   ['pdFrete', 'pdDesc', 'pdObs', 'pdObsI', 'pdPrazo'].forEach(function (id) {
     var el = document.getElementById(id); if (!el) return;
@@ -1263,6 +1268,7 @@ function onClick(e) {
     case 'editar': editarPedido(); break;
     case 'converter': editarPedido(); break;
     case 'converterFila': converterDaFila(); break;
+    case 'catalogos': abrirCatalogos(); break;
     case 'precos': telaPrecos(); break;
     case 'tabelaPdf': exportarTabela(); break;
     case 'vendas': if (P.vendas && P.tela === 'venda') pintarVendas(); else telaVendas(); break;
@@ -1281,6 +1287,62 @@ function onInput(e) {
 function onBlur(e) { if (e.target.dataset && e.target.dataset.pdi) pintarMatriz(); }
 
 /* ---------- entrada ---------- */
+/* ---------- v5.33 · catálogos (os mesmos do portal dos lojistas: portal_materiais) ---------- */
+// Mandar no WhatsApp: o PDF vai pelo Compartilhar do celular; no computador, baixa. O que foi aberto uma vez fica no celular
+// (o service worker guarda os arquivos do Storage pelo caminho) e funciona sem internet.
+var SB_URL = 'https://lnihrsdpogrtoqodbmtu.supabase.co', LS_MAT = 'pd_materiais_v1';
+function linkCelular(path) { return SB_URL + '/storage/v1/object/sign/portal/' + path + '?token=celular'; }
+function chaveCelular(path) { return SB_URL + '/storage/v1/object/portal/' + path; }
+function nomeCatalogo(x) { return String(x.path.split('/').pop() || 'catalogo.pdf').replace(/^\d+-/, ''); }
+async function noCelular(lista) {
+  var m = {}; try { var c = await caches.open('crm-indiao-fotos'); for (var i = 0; i < lista.length; i++) m[lista[i].id] = !!(await c.match(chaveCelular(lista[i].path))); } catch (e) { /* sem cache */ }
+  return m;
+}
+async function arquivoCatalogo(x) {
+  var url = null;
+  if (online()) { try { url = q(await CTX.sb.storage.from('portal').createSignedUrl(x.path, 900)).signedUrl; } catch (e) { if (!erroRede(e)) throw e; } }
+  var res = null;
+  try { res = await fetch(url || linkCelular(x.path)); } catch (e) { res = null; }
+  if (!res || !res.ok) throw new Error(url ? 'Não consegui baixar o catálogo. Tente de novo.' : 'Sem internet: este catálogo ainda não está guardado no celular. Abra uma vez com internet.');
+  var b = await res.blob();
+  return new File([b], nomeCatalogo(x), { type: 'application/pdf' });
+}
+function fecharCatalogos() { var o = document.getElementById('pdCat'); if (o) o.remove(); document.body.style.overflow = ''; }
+export async function abrirCatalogos() {
+  var lista = lsGet(LS_MAT, []);
+  if (online()) { try { lista = q(await CTX.sb.from('portal_materiais').select('id,titulo,descricao,path,bytes').eq('ativo', true).order('ordem')) || []; lsSet(LS_MAT, lista); } catch (e) { if (!erroRede(e)) CTX.toast(e.message, true); } }
+  var cel = await noCelular(lista), faltam = lista.filter(function (x) { return !cel[x.id]; }).length;
+  fecharCatalogos();
+  var ov = document.createElement('div'); ov.className = 'pd-ov'; ov.id = 'pdCat';
+  ov.innerHTML = '<div class="pd-sh"><div class="hd"><div><b>Catálogos</b><small>Os mesmos da Área do Lojista · ' + lista.length + ' arquivo(s)</small></div><button class="x" data-cx aria-label="Fechar">×</button></div>' +
+    '<div style="padding:0 16px 16px">' + (!lista.length ? '<div class="pd-empty">' + (online() ? 'Nenhum catálogo ativo no portal.' : 'Sem internet e sem cópia no celular. Abra com internet uma vez.') + '</div>' :
+    lista.map(function (x) {
+      return '<div class="pd-mat"><div class="t"><b>' + esc(x.titulo) + '</b><small>' + esc(x.descricao || '') + (x.bytes ? ' · ' + (x.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB' : '') + (cel[x.id] ? ' · <span class="ok">no celular</span>' : '') + '</small></div>' +
+        '<div class="a"><button class="pd-btn wa" data-cw="' + x.id + '">Mandar no WhatsApp</button><button class="pd-btn sec" data-cb="' + x.id + '">Baixar</button></div></div>';
+    }).join('')) +
+    (online() && faltam ? '<button class="pd-btn sec full" data-cg>Guardar os ' + faltam + ' no celular (para usar sem internet)</button>' : '') +
+    '<p class="pd-mini">Catálogo novo entra pelo portal (Materiais). O que você mandar ou baixar uma vez fica guardado no celular.</p></div></div>';
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  ov.addEventListener('click', async function (e) {
+    if (e.target === ov || e.target.closest('[data-cx]')) return fecharCatalogos();
+    var b = e.target.closest('[data-cw],[data-cb],[data-cg]'); if (!b || b.disabled) return;
+    if (b.hasAttribute('data-cg')) {
+      b.disabled = true; var n = 0;
+      for (var i = 0; i < lista.length; i++) { if (cel[lista[i].id]) continue; b.textContent = 'Guardando ' + (++n) + ' de ' + faltam + '…'; try { await arquivoCatalogo(lista[i]); } catch (x) { /* segue */ } }
+      CTX.toast('Catálogos guardados no celular ✓'); return abrirCatalogos();
+    }
+    var x = lista.filter(function (m) { return m.id === (b.dataset.cw || b.dataset.cb); })[0]; if (!x) return;
+    var txt = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
+    try {
+      var file = await arquivoCatalogo(x);
+      var msg = 'Olá! Segue o ' + x.titulo + ' da Indião Store. Na Área do Lojista você vê a coleção, as fotos e os catálogos: ' + PORTAL;
+      if (b.dataset.cb) { fecharPronto(); baixarBlob(file, file.name); }
+      else entregarPdf(file, file.name, x.titulo, msg);
+    } catch (err) { CTX.toast(err.message, true); }
+    finally { b.disabled = false; b.textContent = txt; }
+  });
+}
+
 export function initPedidos(ctx) {
   CTX = ctx;
   try { CTX.sb.from('perfis').select('nome,supervisor').then(function (r) { var eu = ((r && r.data) || []).filter(function (x) { return x.nome === (CTX.D() || {}).me; })[0]; P.sup = !!(eu && eu.supervisor); lsSet('pd_sup_v1', P.sup); if (P.sup) carregarVendedores(); }, function () { P.sup = lsGet('pd_sup_v1', false); }); } catch (e) { P.sup = lsGet('pd_sup_v1', false); }

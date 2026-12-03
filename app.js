@@ -3,7 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.32';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos } from './pedidos.js?v=5.33';
+var VERSAO = '5.33';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1378,6 +1379,7 @@ document.addEventListener('click', function (e) {
     case 'soDev': S.soDev = !S.soDev; render(); break;
     case 'more': S.pmore += 20; render(); break;
     case 'playbook': openPlaybook(); break;
+    case 'catalogos': abrirCatalogos(); break;
     case 'copy': copyTxt(PB_TXT[+d.i] || ''); break;
   }
 });
@@ -2605,12 +2607,15 @@ function viewMais() {
   if (D.papel !== 'sdr') it.push(['data-tab="visitas"', ICON.pin, 'Visitas', 'Dias de visita por rota, na ordem do trajeto']);
   it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);
   if (D.admin) it.push(['data-tab="painel"', ICON.users, 'Painel do gestor', 'Equipe, funil, origens, perdas, acessos e exportações']);
+  it.push(['data-act="catalogos"', ICON_LIVRO, 'Catálogos', 'Os mesmos do portal, para mandar no WhatsApp']);
   it.push(['data-act="playbook"', ICON.chat, 'Playbook e roteiros', 'Mensagens de cada etapa, prontas para copiar']);
   it.push(['data-act="busca"', ICON.search, 'Buscar loja', 'Em leads, prospecção e clientes']);
   return '<h1>Mais</h1><div class="date">' + esc(D.me) + ' · ' + esc(D.papel) + '</div><div class="mais">' +
     it.map(function (i) { return '<button ' + i[0] + '>' + i[1] + '<span><b>' + i[2] + '</b><small>' + i[3] + '</small></span></button>'; }).join('') +
-    '<button data-act="sairApp">' + ICON.users + '<span><b>Sair</b><small>Entrar com outro e-mail</small></span></button></div>';
+    '<button data-act="sairApp">' + ICON.users + '<span><b>Sair</b><small>Entrar com outro e-mail</small></span></button></div>' +
+    '<p class="hint" style="text-align:center;color:var(--muted);font-size:12px;margin-top:14px">CRM Indião · versão ' + VERSAO + '</p>';
 }
+var ICON_LIVRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7"/><path d="M9 11h5"/></svg>';
 
 /* ---------- v4.1 · metas do mês na tabela crm_metas (o gestor edita no Painel) ---------- */
 var IND = { venda_mes: 'vendaMes', contatos_dia: 'contatosDia', toques_dia: 'toquesDia', qualif_mes: 'qualifMes' };

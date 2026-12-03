@@ -2,9 +2,9 @@
 // v5.19: sinal fraco (rede que não responde) cai na cópia em 4 s; fotos dos produtos (Storage do Supabase) guardadas; gerador de PDF guardado na instalação.
 // Código do app: rede primeiro, cópia guardada se não houver sinal. Bibliotecas e fontes: cópia guardada, atualiza em segundo plano.
 // Dados do Supabase não passam por aqui (o app guarda o que precisa no próprio celular).
-var CACHE = 'crm-indiao-v5.32';
+var CACHE = 'crm-indiao-v5.33';
 var FOTOS = 'crm-indiao-fotos';   // não muda com a versão: as fotos sobrevivem às atualizações do app
-var BASE = ['./', './index.html', './style.css?v=5.32', './pedidos.css?v=5.32', './app.js?v=5.32', './pedidos.js?v=5.32', './manifest.json', './icone-180.png', './favicon.ico', './favicon-32.png', './img/tabela/capa-fundo.jpg', './img/tabela/pena.png', './img/tabela/logo-branco.png', './img/tabela/logo-escuro.png'];
+var BASE = ['./', './index.html', './style.css?v=5.33', './pedidos.css?v=5.33', './app.js?v=5.33', './pedidos.js?v=5.33', './manifest.json', './icone-180.png', './favicon.ico', './favicon-32.png', './img/tabela/capa-fundo.jpg', './img/tabela/pena.png', './img/tabela/logo-branco.png', './img/tabela/logo-escuro.png'];
 var LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm',
   'https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.65.0/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.4.1/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/postgrest-js@1.16.1/+esm',
   'https://cdn.jsdelivr.net/npm/@supabase/realtime-js@2.10.2/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/storage-js@2.7.0/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/node-fetch@2.6.15/+esm'];

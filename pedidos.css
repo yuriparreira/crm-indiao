@@ -1,6 +1,6 @@
 /* CRM v5.0 · Pedido no CRM (substitui o Mercos) · guia de UX: 7.CRM/pedido-no-crm/Guia-UX-App-Pedido-v1.md */
-.pd{max-width:760px;margin:0 auto;padding:14px 16px 120px}
-.pd h2{font-family:var(--head);font-weight:400;letter-spacing:.06em;text-transform:uppercase;font-size:22px;margin:4px 0 10px}
+.pd{max-width:760px;margin:0 auto;padding:0 0 120px}   /* v5.33: sem margem lateral própria (o main já tem 16px), igual às outras abas */
+.pd h2{font-family:var(--head);font-weight:400;letter-spacing:.06em;text-transform:uppercase;font-size:22px;margin:2px 0 8px}
 .pd .sub{color:var(--muted);font-size:14px;margin:-6px 0 12px}
 .pd-steps{display:flex;gap:6px;margin:0 0 14px}
 .pd-steps span{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--muted);padding:6px 0;border-bottom:3px solid var(--gray-soft)}
@@ -124,3 +124,17 @@
 .pd-busca{margin:4px 0 2px}
 .pd-busca .pd-in{width:100%;max-width:none;font-size:16px}
 .pd-prod[hidden],.pd-grp[hidden]{display:none!important}
+/* v5.33: barra fixa da revisão com Orçamento + Enviar pedido */
+.pd-foot .in.tres{gap:8px;padding:10px 10px 10px 14px}
+.pd-foot .in.tres .tt b{font-size:16px}
+.pd-foot .in.tres .tt small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-foot .in.tres>.pd-btn{flex:0 0 auto;white-space:nowrap;height:46px;min-height:46px;padding:0 12px;margin:0;font-size:15px}
+@media(max-width:360px){.pd-foot .in.tres>.pd-btn{padding:0 9px;font-size:14px}}
+/* v5.33: catálogos */
+.pd-mat{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px 14px;margin-bottom:10px}
+.pd-mat .t b{display:block;font-size:15px}
+.pd-mat .t small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.pd-mat .t .ok{color:#1F7A45;font-weight:700}
+.pd-mat .a{display:flex;gap:8px;margin-top:10px}
+.pd-mat .a .pd-btn{flex:1;margin:0;min-height:44px;padding:0 10px;font-size:14px}
+.pd-mat .a .pd-btn.sec{flex:0 0 auto}
