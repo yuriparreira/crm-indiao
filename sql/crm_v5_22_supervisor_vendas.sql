@@ -1,0 +1,10 @@
+-- CRM v5.22 · 03/12/2026 · Comercial · APLICADO (migração crm_v5_22_supervisor_vendas), aprovo do Yuri
+-- 1) Vendas (pedidos do app e pedidos de venda do Tiny): só o gestor e o supervisor veem as de todos;
+--    vendedor e representante veem só as próprias. perfis.supervisor (boolean; hoje: o vendedor supervisor do atacado).
+--    Funções meu_supervisor() e ve_todas_vendas(); políticas pedidos_ler e crm_tiny_pedidos_ler; pedidos_lista e pedido_json.
+--    A carteira de clientes (pos_venda) não mudou: cada um vê a própria (o CRM principal parte dessa regra).
+-- 2) Gatilho perfil_carteira: quando um vendedor ou representante ganha acesso com o nome do Tiny, as lojas em que
+--    a nota foi dele (pos_venda.vendedor_erp) passam para a carteira dele.
+-- 3) Títulos em aberto e notas de venda de todas as lojas continuam visíveis para quem tira pedido (bloqueio de prazo).
+-- Testado em 03/12 (transação desfeita): supervisor vê 36 vendas do Tiny e 2 pedidos do app; sem a marca, 19 e 0.
+-- Corpo completo na migração.

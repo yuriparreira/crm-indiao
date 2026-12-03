@@ -51,6 +51,8 @@ function precoBase(base) {
   return { preco: ma, min: mi, txt: mi === ma ? brl(ma) : brl(mi) + ' a ' + brl(ma) };
 }
 function gestor() { return papel() === 'gestor'; }
+// v5.22: supervisor (perfis.supervisor, hoje o Pedro) vê as vendas de todos, como o gestor; o banco é quem garante
+function veTodas() { return gestor() || !!P.sup; }
 
 /* ---------- dados ---------- */
 async function carregarCatalogo(forcar) {
@@ -227,14 +229,14 @@ function pintarVendas() {
   var vis = lst.filter(function (v) { return f === 'todos' ? true : f === 'aberto' ? ST_TINY_ABERTO.indexOf(v.situacao) >= 0 : f === 'fat' ? ST_TINY_FAT.indexOf(v.situacao) >= 0 : v.situacao === 'Cancelado'; });
   var em = todos.reduce(function (m, v) { return v.atualizado_em > m ? v.atualizado_em : m; }, '');
   var h = '<h2>Pedidos</h2>' + abasPedidos('vendas') +
-    '<p class="sub">Pedidos de venda do Tiny em que ' + (gestor() ? 'cada vendedor' : 'você') + ' é o vendedor · últimos 120 dias' + (em ? ' · atualizado ' + hora(em) : '') + '</p>';
+    '<p class="sub">Pedidos de venda do Tiny ' + (veTodas() ? 'de toda a equipe' + (P.sup && !gestor() ? ' (você é supervisor)' : '') : 'em que você é o vendedor') + ' · últimos 120 dias' + (em ? ' · atualizado ' + hora(em) : '') + '</p>';
   if (gestor() && vends.length > 1) h += '<div class="pd-chips"><button class="pd-chip' + (!P.fVend ? ' on' : '') + '" data-pdfv="">Todos</button>' + vends.map(function (v) { return '<button class="pd-chip' + (P.fVend === v ? ' on' : '') + '" data-pdfv="' + esc(v) + '">' + esc(String(v).split(' ')[0]) + '</button>'; }).join('') + '</div>';
   h += '<div class="pd-tot"><div class="row"><span>Vendido no mês</span><b>' + brl(soma(doMes)) + ' · ' + doMes.length + ' pedido(s)</b></div><div class="row"><span>Em aberto no Tiny</span><b>' + brl(soma(abertos)) + ' · ' + abertos.length + '</b></div></div>';
   h += '<div class="pd-chips">' + [['todos', 'Todos'], ['aberto', 'Em aberto'], ['fat', 'Faturados'], ['canc', 'Cancelados']].map(function (x) { return '<button class="pd-chip' + (f === x[0] ? ' on' : '') + '" data-pdfs="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   if (!vis.length) h += '<div class="pd-empty">Nenhum pedido aqui.</div>';
   h += vis.slice(0, 150).map(function (v) {
     return '<button class="pd-card" data-pdtv="' + v.id_tiny + '"><div class="l1"><b>Nº ' + esc(v.numero) + ' · ' + esc(v.cliente || '') + '</b><span>' + tagTit(P.tit && P.tit[v.conta_id]) + (devolvido(v) ? '<span class="pd-st cancelado" style="text-decoration:none;background:#9B1C1C;color:#fff">Devolvido</span> ' : '') + '<span class="pd-st ' + corTiny(v.situacao) + '">' + esc(v.situacao || '') + '</span></span></div>' +
-      '<div class="l2">' + br(v.data) + ' · <b>' + brl(v.valor) + '</b>' + (v.oc ? ' · OC ' + esc(v.oc) : '') + (v.forma_pagamento ? ' · ' + esc(v.forma_pagamento) : '') + (gestor() ? ' · ' + esc(String(v.vendedor_tiny || '').split(' ')[0]) : '') + (v.rastreio ? ' · rastreio ' + esc(v.rastreio) : '') + '</div></button>';
+      '<div class="l2">' + br(v.data) + ' · <b>' + brl(v.valor) + '</b>' + (v.oc ? ' · OC ' + esc(v.oc) : '') + (v.forma_pagamento ? ' · ' + esc(v.forma_pagamento) : '') + (veTodas() ? ' · ' + esc(String(v.vendedor_tiny || '').split(' ')[0]) : '') + (v.rastreio ? ' · rastreio ' + esc(v.rastreio) : '') + '</div></button>';
   }).join('');
   P.tela = 'vendas'; pintar(h);
 }
@@ -1144,6 +1146,7 @@ function onBlur(e) { if (e.target.dataset && e.target.dataset.pdi) pintarMatriz(
 /* ---------- entrada ---------- */
 export function initPedidos(ctx) {
   CTX = ctx;
+  try { CTX.sb.from('perfis').select('nome,supervisor').then(function (r) { var eu = ((r && r.data) || []).filter(function (x) { return x.nome === (CTX.D() || {}).me; })[0]; P.sup = !!(eu && eu.supervisor); lsSet('pd_sup_v1', P.sup); }, function () { P.sup = lsGet('pd_sup_v1', false); }); } catch (e) { P.sup = lsGet('pd_sup_v1', false); }
   // v5.19: erro de rede vira aviso simples (o iPhone diz "Load failed")
   var t0 = ctx.toast; ctx.toast = function (m, err) { if (err && erroRede(m)) m = 'Sem internet agora. O que está guardado no celular continua funcionando.'; t0(m, err); };
   document.addEventListener('click', onClick);
