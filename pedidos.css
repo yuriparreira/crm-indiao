@@ -17,6 +17,7 @@
 .pd-card .l2{color:var(--muted);font-size:14px;margin-top:2px}
 .pd-st{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
 .pd-st.rascunho{background:var(--gray-soft);color:var(--muted2)}
+.pd-st.orcamento{background:#F3E7D3;color:#7A5418}
 .pd-st.aguardando_liberacao,.pd-st.erro{background:var(--terra-soft);color:var(--terra-d)}
 .pd-st.aprovado{background:var(--wa-soft);color:var(--wa)}
 .pd-st.no_tiny,.pd-st.faturado{background:#E4E9F2;color:#2D3E63}

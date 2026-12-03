@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.14';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.17';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -2203,10 +2203,11 @@ async function openAcessos() {
   var perfis = q(await sb.from('perfis').select('*').order('nome'));
   S.sheet = { type: 'acessos' };
   openWide(head('Acessos ao CRM', 'Quem entra com qual e-mail') + '<div class="pb">' +
-    '<div class="tw"><table class="pt left"><thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Ativo</th></tr></thead><tbody>' +
-    perfis.map(function (p) { return '<tr><td>' + esc(p.nome) + '</td><td>' + esc(p.email) + '</td><td><select class="fld" data-papel="' + esc(p.email) + '">' + optList(['gestor', 'vendas', 'sdr'], p.papel) + '</select></td>' +
+    '<div class="tw"><table class="pt left"><thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Prazo livre</th><th>Ativo</th></tr></thead><tbody>' +
+    perfis.map(function (p) { return '<tr><td>' + esc(p.nome) + '</td><td>' + esc(p.email) + '</td><td><select class="fld" data-papel="' + esc(p.email) + '">' + optList(['gestor', 'vendas', 'representante', 'sdr'], p.papel) + '</select></td>' +
+      '<td>' + (['vendas', 'representante'].indexOf(p.papel) >= 0 ? '<input class="fld" type="number" min="1" max="365" inputmode="numeric" placeholder="não" style="width:80px" data-prazolivre="' + esc(p.email) + '" value="' + (p.prazo_livre_max_dias || '') + '"> dias' : (p.papel === 'gestor' ? 'sem limite' : '—')) + '</td>' +
       '<td><input type="checkbox" data-ativo="' + esc(p.email) + '"' + (p.ativo ? ' checked' : '') + ' style="width:22px;height:22px"></td></tr>'; }).join('') + '</tbody></table></div>' +
-    '<p class="note">gestor vê e edita tudo · vendas vê os leads e clientes dele e monta roteiros · sdr vê a prospecção e os leads dele.</p>' +
+    '<p class="note">gestor vê e edita tudo · vendas vê os leads e clientes dele e monta roteiros · sdr vê a prospecção e os leads dele.<br>Prazo livre: até quantos dias (última parcela) o vendedor pode negociar um prazo fora da lista sem liberação. Vazio = todo prazo negociado vai para liberação do gestor.</p>' +
     '<div class="lbl">Liberar acesso</div><div class="fgrid">' +
     '<div><label>Nome no CRM (ex.: Lucas)</label><input class="fld" id="us-nome"></div><div><label>E-mail</label><input class="fld" id="us-email" type="email"></div>' +
     '<div><label>Papel</label><select class="fld" id="us-papel">' + optList(['sdr', 'vendas', 'gestor'], 'sdr') + '</select></div><div><label>Nome no Olist Tiny</label><input class="fld" id="us-tiny"></div></div>' +
@@ -2672,6 +2673,7 @@ document.addEventListener('change', function (e) {
   if (t.dataset && t.dataset.pdia) alterarParada(t.dataset.pdia, { dia: Number(t.value) });
   if (t.dataset && t.dataset.incluir && t.value) incluirConta(t.dataset.incluir, t.value, null, t);
   if (t.dataset && t.dataset.papel) sb.from('perfis').update({ papel: t.value }).eq('email', t.dataset.papel).then(function (r) { toast(r.error ? r.error.message : 'Papel atualizado ✓', !!r.error); });
+  if (t.dataset && t.dataset.prazolivre) { var vpl = parseInt(t.value, 10); vpl = vpl >= 1 && vpl <= 365 ? vpl : null; sb.from('perfis').update({ prazo_livre_max_dias: vpl }).eq('email', t.dataset.prazolivre).then(function (r) { toast(r.error ? r.error.message : (vpl ? 'Prazo livre até ' + vpl + ' dias ✓' : 'Prazo livre desligado ✓'), !!r.error); }); }
   if (t.dataset && t.dataset.ativo) sb.from('perfis').update({ ativo: t.checked }).eq('email', t.dataset.ativo).then(function (r) { toast(r.error ? r.error.message : (t.checked ? 'Acesso ativado ✓' : 'Acesso desativado ✓'), !!r.error); });
 });
 document.addEventListener('toggle', function (e) { if (e.target.id === 'd-vis' && e.target.open) loadVis(); }, true);
