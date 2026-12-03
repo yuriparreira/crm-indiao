@@ -65,3 +65,9 @@ Plano aprovado: `../Plano Pedido no CRM v2 - substituir Mercos.md`. Guia de UX: 
 ## v5.7 (03/12/2026) · Minhas vendas no Tiny e etiqueta Devedor
 - Aba Pedidos: "Pedidos do app" | "Minhas vendas no Tiny" (vendido no mês, em aberto, filtros, detalhe com itens, pagamento, parcelas, nota e rastreio). O vendedor só vê os pedidos dele; o gestor vê todos e filtra por vendedor. Leitura a cada hora.
 - Etiqueta "Devedor" (título vencido) ou "Título em aberto" no card de Clientes, na escolha da loja do pedido e nas vendas; filtro "Devedores" em Clientes.
+
+## v5.8 (03/12/2026) · Tabela de preços em PDF (Yuri)
+- Botão "Tabela de preços em PDF (para o lojista)" na aba Pedidos e "Exportar tabela em PDF" em Preços de atacado. Gera no celular, no layout da tabela de 23/09/2026 (capa de couro, Condições Comerciais, Vestuário, Bonés e Fivela), com os preços ao vivo da lista "TABELA ATACADO - FOB" do Tiny e a data do dia ("vigente em").
+- Entram os produtos com "Vende" no portal, com preço e estoque disponível. Fotos do portal. Se quem exporta é vendedor, a capa traz "Seu vendedor: nome".
+- Textos das condições em `TAB_COND` (pedidos.js), alinhados à política v2 e às regras de 02/12 (grade sugerida, sem mínimo, FOB, 7 dias). Imagens da marca em `img/tabela/` (tiradas do .pptx original).
+- Por enquanto só o gestor exporta (`TAB_VENDEDORES = false`), até o Yuri aprovar o texto das condições.

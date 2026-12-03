@@ -157,6 +157,8 @@ async function telaLista() {
     return '<button class="pd-card" data-pdo="' + p.id + '"><div class="l1"><b>' + esc(cod(p)) + ' · ' + esc(p.loja) + '</b><span class="pd-st ' + p.status + '">' + (ST[p.status] || p.status) + '</span></div>' +
       '<div class="l2">' + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + ' · ' + p.pecas + ' peças · <b>' + brl(p.total) + '</b> · ' + esc(p.vendedor) + ' · ' + br(p.criado_em) + '</div></button>';
   }).join('');
+  // v5.8: só o gestor até o Yuri aprovar o texto das condições (a política v2 ainda não foi aos lojistas). Liberado: trocar por TAB_VENDEDORES = true.
+  if (gestor() || TAB_VENDEDORES) h += '<button class="pd-btn sec full" data-pd="tabelaPdf">Tabela de preços em PDF (para o lojista)</button>';
   if (gestor()) h += '<button class="pd-btn sec full" data-pd="precos">Preços de atacado</button>';
   h += rodape('<div class="tt"><b>Novo pedido</b><small>Loja → produtos → revisar → enviar</small></div><button class="pd-btn" data-pd="novo">+ Novo pedido</button>');
   pintar(h);
@@ -606,6 +608,112 @@ function whatsTexto() {
   window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(textoWhats(p)), '_blank');
 }
 
+/* ---------- Tabela de preços em PDF, no layout da tabela de 23/09/2026, com os preços ao vivo da lista do Tiny (v5.8) ---------- */
+// Produtos: os com "Vende" no portal e estoque disponível. Preço: precoBase (lista "Tabela Atacado - FOB" do Tiny; a do CRM só de reserva).
+// Textos da política: os mesmos do resumo no PDF do pedido e da política comercial v2 (rascunho). Mudou a política, muda aqui.
+var TAB_COND = [
+  ['Pagamento', ['1º pedido: pagamento antecipado (Pix ou transferência), salvo condição liberada pela Indião.', 'A partir do 2º pedido: boleto com prazo de 15 a 90 dias, com cadastro completo e análise de crédito.', 'Prazos e limite definidos caso a caso e revisados periodicamente.', 'Cartão de crédito: condições com o seu vendedor.']],
+  ['Pedido e reposição', ['Grade sugerida de 7 peças por modelo e cor.', 'Você pode montar o pedido livre com o vendedor, dentro do estoque disponível.', 'Sem pedido mínimo.', 'Bonés e fivelas: tamanho único.']],
+  ['Frete e entrega', ['Preços FOB: frete por conta do lojista, na transportadora que ele escolher.', 'Cidades próximas: entrega pela Indião, a combinar com o vendedor.', 'Prazo de expedição informado no fechamento do pedido.', 'Pedidos pagos à vista têm prioridade de expedição.']],
+  ['Trocas e devoluções', ['Divergências em até 7 dias corridos do recebimento, com foto e nº da NF.', 'Defeito de fabricação: troca ou crédito integral, sem custo.', 'Erro de expedição: troca com frete de devolução por nossa conta.', 'Não aceitamos peças usadas, lavadas ou sem etiqueta.']],
+  ['Cadastro do lojista', ['CNPJ ativo e contrato social (ou requerimento de empresário).', 'Comprovante de endereço comercial e inscrição estadual (quando houver).', 'Para liberar prazo: referências de 2 fornecedores e dados bancários.']],
+  ['Preços, cancelamento e atrasos', ['Tabela válida até nova publicação. Reajustes avisados com 15 dias de antecedência, sem afetar pedidos já confirmados.', 'Cancelamento sem custo em até 7 dias da confirmação, se o pedido ainda não foi expedido.', 'Título vencido suspende novas compras a prazo até a regularização.']]
+];
+var TAB_IMG = 'img/tabela/';
+var TAB_VENDEDORES = false;   // true = vendedores e representantes também exportam a tabela
+function tabProdutos() {
+  var c = P.cat;
+  return c.prods.map(function (p) {
+    var est = c.est[p.sku_base] || [], disp = est.reduce(function (s, x) { return s + Math.max(Number(x.disponivel) || 0, 0); }, 0);
+    return { p: p, pr: precoBase(p.sku_base), disp: disp, bone: /bon|fivel/i.test(p.categoria || '') };
+  }).filter(function (x) { return x.pr && x.disp > 0; });
+}
+function tabCard(x) {
+  var p = x.p, novo = /nova cole/i.test(p.colecao || '');
+  return '<div style="background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(38,25,21,.12);display:flex;flex-direction:column">' +
+    '<div style="position:relative;width:100%;height:168px;background:#EFE9E7">' + (p.img ? '<img src="' + p.img + '" crossorigin="anonymous" style="width:100%;height:168px;object-fit:cover;display:block">' : '') +
+    (novo ? '<span style="position:absolute;top:6px;left:6px;background:#BD5535;color:#fff;font-size:8px;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:2px">NOVO</span>' : '') + '</div>' +
+    '<div style="padding:7px 8px 8px;flex:1;display:flex;flex-direction:column">' +
+    '<div style="font-family:Jockey One,Arial;font-size:13px;line-height:1.1;color:#261915">' + esc(String(p.nome).replace(/^(Camiseta|Boné) /, '')) + '</div>' +
+    '<div style="font-size:8px;color:#6b5a54;line-height:1.35;margin-top:2px">' + esc(p.cores || '') + '<br>Tam. ' + esc(p.tamanhos || '') + '<br>Ref. ' + esc(p.sku_base) + '</div>' +
+    '<div style="margin-top:auto;padding-top:4px;font-family:Jockey One,Arial;font-size:17px;color:#BD5535">' + x.pr.txt + '</div></div></div>';
+}
+function tabCab(titulo, sub, hoje) {
+  return '<div style="display:flex;justify-content:space-between;align-items:flex-start"><img src="' + TAB_IMG + 'logo-escuro.png" style="height:34px">' +
+    '<div style="font-size:8px;letter-spacing:2px;color:#6b5a54;font-weight:700;margin-top:6px">TABELA ATACADO · VIGENTE EM ' + hoje + '</div></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px"><div style="font-family:Jockey One,Arial;font-size:26px;color:#261915">' + titulo + '</div>' +
+    (sub ? '<div style="font-size:8px;color:#6b5a54">' + sub + '</div>' : '') + '</div>';
+}
+function tabRod(n, tot) {
+  return '<div style="position:absolute;left:48px;right:48px;bottom:26px;display:flex;justify-content:space-between;font-size:7.5px;color:#9a8a84"><span>Preços por peça · FOB · Condições na Política Comercial · Comercial (19) 93619-7085</span><span>' + n + ' / ' + tot + '</span></div>';
+}
+var PG = 'position:relative;width:794px;height:1123px;overflow:hidden;box-sizing:border-box;font-family:Familjen Grotesk,Arial,sans-serif;color:#261915;';
+function htmlTabela() {
+  var hoje = br(new Date().toISOString()), itens = tabProdutos();
+  var vest = itens.filter(function (x) { return !x.bone; }), bon = itens.filter(function (x) { return x.bone; });
+  var por = 12, blocos = [];
+  for (var i = 0; i < vest.length; i += por) blocos.push({ t: 'Vestuário', s: 'Camisetas em algodão pima, regatas e croppeds', l: vest.slice(i, i + por) });
+  for (var j = 0; j < bon.length; j += por) blocos.push({ t: bon.some(function (x) { return /fivel/i.test(x.p.categoria); }) ? 'Bonés e Fivela' : 'Bonés', s: 'Bonés: tamanho único, regulável · Fivela: metal 11,8 x 9,5 cm', l: bon.slice(j, j + por) });
+  var tot = blocos.length + 2, cats = [];
+  itens.forEach(function (x) { var k = String(x.p.categoria || '').toLowerCase(); if (k && cats.indexOf(k) < 0) cats.push(k); });
+  var ven = (P.tabVend || '').trim();
+  var caixa = function (t, l1, l2) { return '<div style="flex:1;border:1px solid rgba(248,244,243,.25);background:rgba(248,244,243,.06);border-radius:4px;padding:12px 12px 14px"><div style="font-family:Jockey One,Arial;font-size:15px;color:#E07A50">' + t + '</div><div style="font-size:9px;color:#F8F4F3;margin-top:4px;line-height:1.4">' + l1 + '<br>' + l2 + '</div></div>'; };
+  var capa = '<div style="' + PG + 'background:#261915 url(' + TAB_IMG + 'capa-fundo.jpg) center/cover;color:#F8F4F3;padding:70px 48px">' +
+    '<img src="' + TAB_IMG + 'pena.png" style="position:absolute;right:-30px;top:110px;height:820px;opacity:.28">' +
+    '<img src="' + TAB_IMG + 'logo-branco.png" style="height:120px;position:relative">' +
+    '<div style="position:relative;margin-top:110px;font-family:Jockey One,Arial;font-size:52px;line-height:1">TABELA DE PREÇOS</div>' +
+    '<div style="position:relative;margin-top:14px;font-size:14px;letter-spacing:5px;font-weight:700;color:#E07A50">ATACADO · CANAL LOJISTA</div>' +
+    '<div style="position:relative;margin-top:30px;font-size:11px;max-width:420px;line-height:1.5">' + esc(cats.map(function (c, k) { return k ? c : c.charAt(0).toUpperCase() + c.slice(1); }).join(', ').replace(/, ([^,]*)$/, ' e $1')) + ' · ' + itens.length + ' modelos em pronta-entrega</div>' +
+    '<div style="position:absolute;left:48px;right:48px;bottom:150px;display:flex;gap:14px">' + caixa('GRADE SUGERIDA', '7 peças por modelo e cor', '1P · 2M · 2G · 1GG · 1G1') + caixa('1º PEDIDO', 'Pagamento antecipado', 'prazo a partir do 2º pedido') + caixa('FRETE FOB', 'Preços por peça', 'frete por conta do lojista') + '</div>' +
+    '<div style="position:absolute;left:48px;right:48px;bottom:60px;display:flex;justify-content:space-between;font-size:10px"><span>Vigente em ' + hoje + ' · preços atualizados pela tabela de atacado</span><span>' + (ven ? 'Seu vendedor: <b>' + esc(ven) + '</b> · ' : '') + 'Comercial (19) 93619-7085</span></div></div>';
+  var g = { P: 1, M: 2, G: 2, GG: 1, G1: 1 };
+  var cond = '<div style="' + PG + 'background:#F8F4F3;padding:48px">' + tabCab('Condições Comerciais', '', hoje) +
+    '<div style="font-size:10px;color:#6b5a54;margin-top:4px">Resumo da Política Comercial Indião Store para lojistas parceiros.</div>' +
+    '<div style="margin-top:18px;background:#261915;color:#F8F4F3;border-radius:4px;padding:18px 20px;display:flex;align-items:center;gap:18px"><div style="flex:1"><div style="font-family:Jockey One,Arial;font-size:20px;color:#E07A50">GRADE SUGERIDA</div><div style="font-size:9.5px;line-height:1.45;margin-top:4px">7 peças por modelo e cor. É uma sugestão: o pedido pode ser montado livre com o vendedor, dentro do estoque. Sem pedido mínimo.</div></div>' +
+    Object.keys(g).map(function (t) { return '<div style="width:44px;background:#3a2a25;border-radius:3px;text-align:center;padding:6px 0"><div style="font-size:8px">' + t + '</div><div style="font-family:Jockey One,Arial;font-size:26px">' + g[t] + '</div></div>'; }).join('') +
+    '<div style="width:50px;background:#BD5535;border-radius:3px;text-align:center;padding:6px 0"><div style="font-size:8px">TOTAL</div><div style="font-family:Jockey One,Arial;font-size:26px">7</div></div></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px">' + TAB_COND.map(function (b) {
+      return '<div style="background:#fff;border-radius:4px;padding:14px 16px;min-height:150px;box-shadow:0 1px 3px rgba(38,25,21,.08)"><div style="font-family:Jockey One,Arial;font-size:16px;color:#BD5535;margin-bottom:6px">' + b[0] + '</div>' +
+        b[1].map(function (l) { return '<div style="font-size:9px;line-height:1.45;padding-left:10px;position:relative;margin-bottom:4px"><span style="position:absolute;left:0">•</span>' + esc(l) + '</div>'; }).join('') + '</div>';
+    }).join('') + '</div>' + tabRod(2, tot) + '</div>';
+  var pags = blocos.map(function (b, k) {
+    return '<div style="' + PG + 'background:#F8F4F3;padding:48px">' + tabCab(b.t, b.s, hoje) +
+      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px">' + b.l.map(tabCard).join('') + '</div>' + tabRod(k + 3, tot) + '</div>';
+  });
+  return [capa, cond].concat(pags);
+}
+async function gerarTabelaPdf() {
+  await carregarH2P();
+  if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* segue com a fonte padrão */ } }
+  var pags = htmlTabela(), pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none';
+  document.body.appendChild(box);
+  try {
+    for (var i = 0; i < pags.length; i++) {
+      box.innerHTML = pags[i];
+      await Promise.all(Array.prototype.map.call(box.querySelectorAll('img'), function (im) { return im.complete ? null : new Promise(function (r) { im.onload = im.onerror = r; setTimeout(r, 6000); }); }));
+      var cv = await window.html2canvas(box.firstChild, { scale: 2, useCORS: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 794, height: 1123, windowWidth: 794 });
+      if (i) pdf.addPage();
+      pdf.addImage(cv.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, 210, 297);
+    }
+    return pdf.output('blob');
+  } finally { box.remove(); }
+}
+async function exportarTabela() {
+  if (!gestor() && !TAB_VENDEDORES) return;
+  try {
+    CTX.toast('Atualizando preços e gerando a tabela…');
+    if (navigator.onLine) await carregarCatalogo(true); else await carregarCatalogo();
+    if (!tabProdutos().length) { CTX.toast('Nenhum produto com preço e estoque para a tabela', true); return; }
+    P.tabVend = gestor() ? '' : (D().me || '');
+    var blob = await gerarTabelaPdf(), nome = 'Tabela-Atacado-Indiao-' + new Date().toISOString().slice(0, 10) + '.pdf';
+    var file = new File([blob], nome, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { await navigator.share({ files: [file], title: 'Tabela de preços Indião Store' }); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { if (e && e.name === 'AbortError') return; CTX.toast(e.message || 'Não consegui gerar a tabela', true); }
+}
+
 /* ---------- gestor: preços e condições ---------- */
 async function telaPrecos() {
   await carregarCatalogo(true);
@@ -614,7 +722,7 @@ async function telaPrecos() {
     var hh = '<h2>Preços de atacado</h2><p class="sub">Vêm ao vivo da lista <b>' + esc(c.cfg.lista_preco_nome || 'Tabela Atacado - FOB') + '</b> do Tiny (atualizada a cada hora). Para mudar um preço, altere a lista no Tiny.</p><table class="pd-pre">' +
       c.prods.map(function (p) { var pr = precoBase(p.sku_base), sem = (c.est[p.sku_base] || []).filter(function (x) { return precoSku(x.sku) == null; }).length;
         return '<tr><td><b>' + esc(p.sku_base) + '</b><br><span class="pd-mini">' + esc(p.nome) + '</span></td><td style="text-align:right">' + (pr ? '<b>' + pr.txt + '</b>' : '<span class="pd-tag t">sem preço</span>') + (pr && sem ? '<br><span class="pd-tag t">' + sem + ' variação(ões) sem preço</span>' : '') + '</td></tr>'; }).join('') +
-      '</table><button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
+      '</table><button class="pd-btn full" data-pd="tabelaPdf">Exportar tabela em PDF</button><button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
     P.tela = 'precos'; pintar(hh); return;
   }
   var h = '<h2>Tabela de preços B2B</h2><p class="sub">Só produtos com "Vende" no portal. Mudança de preço só com o aprovo do Yuri; fica registrada no histórico.</p><table class="pd-pre">' +
@@ -697,6 +805,7 @@ function onClick(e) {
     case 'cancelar': if (confirm('Cancelar o pedido ' + cod(P.res) + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
     case 'editar': editarPedido(); break;
     case 'precos': telaPrecos(); break;
+    case 'tabelaPdf': exportarTabela(); break;
     case 'vendas': if (P.vendas && P.tela === 'venda') pintarVendas(); else telaVendas(); break;
     case 'salvarPrecos': salvarPrecos(); break;
     case 'condicoes': telaCondicoes(); break;
@@ -719,7 +828,8 @@ export function initPedidos(ctx) {
   window.addEventListener('online', function () { enviarFila(); if (P.tela) reabrir(); });
   window.addEventListener('offline', function () { if (P.tela && root()) reabrir(); });
   enviarFila();
-  window.pdPrevia = function () { return P.res ? htmlPdf(P.res) : ''; };   // conferência visual do PDF (teste)
+  window.pdPrevia = function () { return P.res ? htmlPdf(P.res) : ''; };
+  window.pdTabela = function () { return P.cat ? htmlTabela().join('') : ''; };   // conferência visual da tabela (teste)
 }
 function reabrir() {
   if (!root()) return;
