@@ -120,3 +120,7 @@
 .pd-foot .in.duo{padding:10px}
 .pd-foot .in.duo>.pd-btn{flex:1 1 0;min-width:0;white-space:nowrap;height:50px;min-height:50px;padding:0 10px;margin:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .pd-foot .in .pd-btn.sec{background:transparent;color:#fff;border:1px solid rgba(248,244,243,.35)}
+/* v5.31: busca na etapa Produtos */
+.pd-busca{margin:4px 0 2px}
+.pd-busca .pd-in{width:100%;max-width:none;font-size:16px}
+.pd-prod[hidden],.pd-grp[hidden]{display:none!important}

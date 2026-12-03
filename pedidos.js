@@ -69,7 +69,7 @@ async function baixarCatalogo(sb) {
   var r = await Promise.all([
     sb.from('portal_produtos').select('sku_base,nome,categoria,colecao,cores,tamanhos,grade,foto,ordem').eq('vender', true).eq('ativo', true).order('ordem'),
     sb.from('b2b_precos').select('sku_base,preco,vigente_desde'),
-    sb.from('b2b_estoque').select('sku,sku_base,cor,tamanho,disponivel,atualizado_em,preco').eq('ativo', true),
+    sb.from('b2b_estoque').select('sku,sku_base,cor,tamanho,nome,disponivel,atualizado_em,preco').eq('ativo', true),
     sb.from('b2b_config').select('*').eq('id', 1).maybeSingle()
   ]);
   var prods = q(r[0]) || [], precos = {}, est = {};
@@ -81,6 +81,8 @@ async function baixarCatalogo(sb) {
     try { var s = await sb.storage.from('portal').createSignedUrls(fotos, 3600 * 24 * 6); (s.data || []).forEach(function (x) { if (x.signedUrl) urls[x.path] = x.signedUrl; }); } catch (e) { /* sem foto */ }
   }
   prods.forEach(function (p) { p.img = !p.foto ? '' : p.foto.indexOf('img/') === 0 ? PORTAL + p.foto : (urls[p.foto] || ''); });
+  // v5.31: descrição do produto = a do Tiny (cadastro do SKU); a do portal fica para a tabela de preços em PDF
+  prods.forEach(function (p) { var e = (est[p.sku_base] || []).filter(function (x) { return x.nome; })[0]; p.nome_portal = p.nome; if (e) p.nome = e.nome; });
   var maisNovo = null;
   Object.keys(est).forEach(function (k) { est[k].forEach(function (x) { if (x.atualizado_em && (!maisNovo || x.atualizado_em > maisNovo)) maisNovo = x.atualizado_em; }); });
   P.cat = { prods: prods, precos: precos, est: est, cfg: q(r[3]) || {}, em: new Date().toISOString(), estoqueEm: maisNovo };
@@ -479,17 +481,32 @@ function telaProdutos() {
   var cat = P.cat, t = totais(), grupos = {};
   cat.prods.forEach(function (p) { (grupos[p.categoria || 'Outros'] = grupos[p.categoria || 'Outros'] || []).push(p); });
   var h = passos(2) + '<h2>Produtos</h2><p class="sub">' + esc(P.loja.conta.nome) + ' · estoque de ' + (cat.estoqueEm ? hora(cat.estoqueEm) : '—') + '</p>';
+  h += '<div class="pd-busca"><input class="pd-in" id="pdBusca" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar produto, SKU ou cor" value="' + esc(P.busca || '') + '"></div><p class="pd-mini" id="pdBuscaNada" hidden>Nenhum produto encontrado.</p>';
   Object.keys(grupos).forEach(function (g) {
-    h += '<div class="pd-lbl">' + esc(g) + '</div><div class="pd-prods">' + grupos[g].map(function (p) {
+    h += '<div class="pd-grp"><div class="pd-lbl">' + esc(g) + '</div><div class="pd-prods">' + grupos[g].map(function (p) {
       var pr = precoBase(p.sku_base), n = t.porBase[p.sku_base] || 0, temEst = (cat.est[p.sku_base] || []).some(function (x) { return x.disponivel > 0; });
-      return '<button class="pd-prod' + (n ? ' tem' : '') + (!pr || !temEst ? ' sem' : '') + '" data-pdp="' + esc(p.sku_base) + '">' +
+      var chave = nBusca([p.nome, p.nome_portal, p.sku_base, p.categoria].concat((cat.est[p.sku_base] || []).map(function (x) { return x.sku + ' ' + (x.cor || ''); })).join(' '));
+      return '<button class="pd-prod' + (n ? ' tem' : '') + (!pr || !temEst ? ' sem' : '') + '" data-pdp="' + esc(p.sku_base) + '" data-busca="' + esc(chave) + '">' +
         (p.img ? '<img loading="lazy" src="' + esc(p.img) + '" alt="">' : '<div class="ph"></div>') + (n ? '<span class="qt">' + n + '</span>' : '') +
         '<div class="tx"><b>' + esc(p.nome) + '</b><small>' + esc(p.sku_base) + ' · ' + (pr ? pr.txt : 'sem preço') + (temEst ? '' : ' · sem estoque') + '</small></div></button>';
-    }).join('') + '</div>';
+    }).join('') + '</div></div>';
   });
   h += '<button class="pd-btn sec full" data-pd="voltarFicha">Voltar para a loja</button>';
   h += rodape('<div class="tt"><b>' + t.pecas + ' peças · ' + brl(t.sub) + '</b><small>' + Object.keys(t.porBase).length + ' modelo(s)</small></div><button class="pd-btn" data-pd="revisar"' + (t.pecas ? '' : ' disabled') + '>Revisar ›</button>');
   pintar(h);
+  var bx = document.getElementById('pdBusca');
+  if (bx) { bx.addEventListener('input', function () { P.busca = bx.value; filtrarProds(); }); filtrarProds(); }
+}
+// v5.31: busca na etapa Produtos (nome do Tiny, nome do portal, SKU, SKU da variação e cor), sem acento
+function nBusca(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function filtrarProds() {
+  var termos = nBusca(P.busca).split(/\s+/).filter(Boolean), algum = false;
+  document.querySelectorAll('.pd-grp').forEach(function (g) {
+    var vis = 0;
+    g.querySelectorAll('.pd-prod').forEach(function (b) { var ok = termos.every(function (t) { return b.dataset.busca.indexOf(t) >= 0; }); b.hidden = !ok; if (ok) vis++; });
+    g.hidden = !vis; if (vis) algum = true;
+  });
+  var nd = document.getElementById('pdBuscaNada'); if (nd) nd.hidden = algum;
 }
 function abrirMatriz(base) {
   var prod = P.cat.prods.filter(function (p) { return p.sku_base === base; })[0];
@@ -540,15 +557,17 @@ function aplicarGrade(cor) {
 
 /* ---------- 3. revisar ---------- */
 // v5.3: forma = forma de recebimento habilitada no Tiny; prazo só nas formas a prazo (Boleto)
-function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
-function soAVista() { var L = P.loja, c = L.condicoes || {}; return !!(c.bloqueado || (L.novo && !c.prazo_1o_pedido) || (L.titulos && Number(L.titulos.vencido) > 0)); }
+// v5.31: supervisor e gestor sem restrição comercial no pagamento (todas as formas do Tiny, qualquer prazo); desconto, mínimo e estoque seguem
+function pagLivre() { return gestor() || !!P.sup; }
+function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return pagLivre() || (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
+function soAVista() { if (pagLivre()) return false; var L = P.loja, c = L.condicoes || {}; return !!(c.bloqueado || (L.novo && !c.prazo_1o_pedido) || (L.titulos && Number(L.titulos.vencido) > 0)); }
 function prazosLoja() { var c = P.loja.condicoes || {}; return (c.condicoes && c.condicoes.length ? c.condicoes : P.cat.cfg.prazos) || []; }
 function aPrazo(forma) { return (P.cat.cfg.formas_prazo || ['Boleto']).indexOf(forma) >= 0; }
 function textoPag(ped) { return ped.forma ? ped.forma + (ped.prazo ? ' ' + ped.prazo : '') : ''; }
 // v5.17: prazo negociado ("Outro"): limite por vendedor (perfis.prazo_livre_max_dias); o banco confere de novo
 function normPrazo(s) { return String(s || '').replace(/dias?/ig, '').trim().replace(/[\s,;\-]+/g, '/').replace(/^\/+|\/+$/g, ''); }
 function diasPrazo(s) { if (!/^\d{1,3}(\/\d{1,3})*$/.test(s || '')) return null; return s.split('/').map(Number); }
-function limitePrazo() { if (gestor()) return 'gestor'; var n = (P.ped && P.ped.vendedor) || D().me; var v = (P.vendedores || []).filter(function (x) { return x.nome === n; })[0]; if (v) return v.prazo_livre_max_dias || null; var m = P.lims || {}; return m[n] || null; }
+function limitePrazo() { if (pagLivre()) return 'gestor'; var n = (P.ped && P.ped.vendedor) || D().me; var v = (P.vendedores || []).filter(function (x) { return x.nome === n; })[0]; if (v) return v.prazo_livre_max_dias || null; var m = P.lims || {}; return m[n] || null; }
 async function carregarLims() { try { var r = q(await CTX.sb.from('perfis').select('nome,prazo_livre_max_dias')); var m = {}; (r || []).forEach(function (x) { m[x.nome] = x.prazo_livre_max_dias; }); P.lims = m; } catch (e) { P.lims = {}; } }
 function tetoDesc() { var c = P.loja.condicoes || {}; return c.desconto_max != null ? Number(c.desconto_max) : Number(P.cat.cfg.teto_desconto || 0); }
 function telaRevisar() {
@@ -584,7 +603,7 @@ function telaRevisar() {
     if (livre && !sv) {
       var lim = limitePrazo();
       h += '<div class="pd-row2"><input class="pd-in" id="pdPrazo" inputmode="numeric" style="flex:1;min-width:0;max-width:none" value="' + esc(ped.prazo || '') + '" placeholder="ex.: 15/30/45/60/75/90"><span>dias</span></div>' +
-        '<p class="pd-mini">Dias de cada parcela, separados por barra. ' + (lim === 'gestor' ? 'Gestor: sem limite.' : lim ? ((ped.vendedor && ped.vendedor !== D().me) ? 'Limite de ' + esc(ped.vendedor) : 'Seu limite') + ': até <b>' + lim + ' dias</b> na última parcela, sem liberação.' : 'Prazo negociado vai para liberação do gestor.') + '</p>';
+        '<p class="pd-mini">Dias de cada parcela, separados por barra. ' + (lim === 'gestor' ? (gestor() ? 'Gestor' : 'Supervisor') + ': sem limite.' : lim ? ((ped.vendedor && ped.vendedor !== D().me) ? 'Limite de ' + esc(ped.vendedor) : 'Seu limite') + ': até <b>' + lim + ' dias</b> na última parcela, sem liberação.' : 'Prazo negociado vai para liberação do gestor.') + '</p>';
       var dd = diasPrazo(ped.prazo);
       if (dd && lim !== 'gestor' && (!lim || dd[dd.length - 1] > lim)) h += '<div class="pd-warn">Este prazo vai para liberação do gestor antes de seguir.</div>';
     }
@@ -755,7 +774,7 @@ function textoWhats(p) {
 function telaFim(p) {
   P.tela = 'fim';
   var h = passos(4) + '<h2>' + (p.status === 'orcamento' ? 'Orçamento ' : 'Pedido ') + esc(cod(p)) + '</h2>';
-  if (p.status === 'orcamento') h += '<div class="pd-ok"><b>Orçamento salvo</b>, válido até ' + br(p.validade) + '. Ele não vai para o Tiny. Quando o lojista confirmar, abra em Pedidos e toque em <b>Transformar em pedido</b>.</div>' + (p.motivos && p.motivos.length ? '<div class="pd-warn"><b>Ao virar pedido, vai para liberação do gestor:</b><br>' + p.motivos.map(esc).join('<br>') + '</div>' : '');
+  if (p.status === 'orcamento') h += '<div class="pd-ok"><b>Orçamento salvo</b>, válido até ' + br(p.validade) + '. Ele não vai para o Tiny. Quando o lojista confirmar, toque em <b>Transformar em pedido</b> (aqui embaixo ou depois, em Pedidos).</div>' + (p.motivos && p.motivos.length ? '<div class="pd-warn"><b>Ao virar pedido, vai para liberação do gestor:</b><br>' + p.motivos.map(esc).join('<br>') + '</div>' : '');
   else if (p.status === 'aprovado') h += '<div class="pd-ok"><b>Aprovado automaticamente.</b> Está dentro da política. ' + 'Ele segue para o Tiny em instantes; se a internet falhar, o sistema tenta de novo a cada 10 minutos.' + '</div>';
   else if (p.status === 'no_tiny') h += '<div class="pd-ok"><b>Aprovado e já no Tiny</b>' + (p.tiny_numero ? ' (pedido ' + esc(p.tiny_numero) + ')' : '') + '.</div>';
   else if (p.status === 'erro') h += '<div class="pd-warn"><b>Não entrou no Tiny.</b> ' + esc(p.tiny_erro || '') + '</div>';
@@ -765,6 +784,7 @@ function telaFim(p) {
   h += '<button class="pd-btn sec full" data-pd="whatsTexto">Mandar só a mensagem</button>';
   h += '<button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>';
   h += '<button class="pd-btn sec full" data-pd="voltarLista">Ver pedidos</button>';
+  if (p.status === 'orcamento' && !p.pendente && podeMexer(p)) h += rodape('<div class="tt"><b>' + brl(p.total) + '</b><small>Lojista confirmou?</small></div><button class="pd-btn" data-pd="converter">Transformar em pedido ›</button>');
   pintar(h);
 }
 async function abrirPedido(id) {
@@ -786,11 +806,11 @@ async function abrirPedido(id) {
       (Number(p.desconto_valor) ? '<div class="row"><span>Desconto (' + p.desconto_pct + '%)</span><b>− ' + brl(p.desconto_valor) + '</b></div>' : '') +
       '<div class="row big"><span>TOTAL</span><span>' + brl(p.total) + '</span></div></div>';
     if (gestor() && p.status === 'aguardando_liberacao') h += '<button class="pd-btn full" data-pd="liberar">Liberar este pedido</button>';
-    if (p.status === 'orcamento' && podeMexer(p)) h += '<button class="pd-btn full" data-pd="converter">Transformar em pedido</button>';
     if ((['rascunho', 'orcamento', 'aguardando_liberacao', 'erro'].indexOf(p.status) >= 0 || (p.status === 'aprovado' && !p.tiny_id)) && podeMexer(p)) h += '<button class="pd-btn sec full" data-pd="editar">Editar</button>';
     if (p.status !== 'rascunho' && p.status !== 'cancelado') h += '<button class="pd-btn wa full" data-pd="compartilhar">Mandar PDF no WhatsApp</button><button class="pd-btn sec full" data-pd="baixarPdf">Baixar o PDF</button>';
     if (['rascunho', 'orcamento', 'aguardando_liberacao', 'aprovado', 'erro'].indexOf(p.status) >= 0 && podeMexer(p)) h += '<button class="pd-btn sec full" data-pd="cancelar">' + (p.status === 'orcamento' ? 'Cancelar orçamento' : 'Cancelar pedido') + '</button>';
     h += '<button class="pd-btn sec full" data-pd="voltarLista">Voltar</button>';
+    if (p.status === 'orcamento' && podeMexer(p)) h += rodape('<div class="tt"><b>' + brl(p.total) + '</b><small>Lojista confirmou?</small></div><button class="pd-btn" data-pd="converter">Transformar em pedido ›</button>');
     P.tela = 'ver'; pintar(h);
   } catch (e) { CTX.toast(e.message, true); }
 }
@@ -837,8 +857,6 @@ function htmlPdf(p) {
     (Number(p.desconto_valor) ? '<div style="display:flex;justify-content:space-between">Desconto negociado (' + p.desconto_pct + '%)<b>− ' + brl(p.desconto_valor) + '</b></div>' : '') +
     (Number(p.valor_frete) ? '<div style="display:flex;justify-content:space-between">Entrega<b>' + brl(p.valor_frete) + '</b></div>' : '') +
     '<div style="display:flex;justify-content:space-between;border-top:2px solid #261915;margin-top:2mm;padding-top:2mm;font-family:Jockey One,Arial;font-size:14pt">TOTAL<span style="color:#BD5535">' + brl(p.total) + '</span></div></div></div>' +
-    '<div style="margin-top:4mm;border:1px solid #D1C9C9;border-radius:2mm;padding:3mm 4mm;font-size:8pt"><b style="font-size:10pt">Política comercial, resumo</b><br>' +
-    '1º pedido: pagamento 100% antecipado, salvo condição liberada pela Indião · Prazo a partir do 2º pedido, com cadastro e análise de crédito · Grade de 7 peças sugerida; quantidades livres com o vendedor · Estoque confirmado no pagamento · Divergência ou avaria em até 7 dias corridos, com foto e nº da NF · Defeito de fabricação: troca ou crédito, sem custo · Títulos em aberto bloqueiam novos pedidos a prazo · Reajustes avisados com 15 dias.</div>' +
     '<div style="margin-top:3mm;background:#261915;color:#F8F4F3;border-radius:2mm;padding:3mm 4mm;font-weight:700">' + (p.status === 'orcamento' ? 'PARA FECHAR O PEDIDO, RESPONDA "OK" AO SEU VENDEDOR NO WHATSAPP · PREÇO E ESTOQUE CONFIRMADOS NO FECHAMENTO' : 'CONFIRME RESPONDENDO "OK" AO SEU VENDEDOR NO WHATSAPP') + '</div>' +
     '<div style="margin-top:3mm;color:#6b5a54;font-size:7.5pt;display:flex;justify-content:space-between"><span>Indião Store Ltda · CNPJ 61.168.071/0001-92 · Jaguariúna-SP</span><span>Comercial (19) 93619-7085 · contato@indiaostore.com.br</span></div></div>';
 }
@@ -975,7 +993,7 @@ function tabCard(x) {
     '<div style="position:relative;width:100%;height:168px;background:#EFE9E7">' + (p.img ? '<img src="' + p.img + '" crossorigin="anonymous" style="width:100%;height:168px;object-fit:cover;display:block">' : '') +
     (novo ? '<span style="position:absolute;top:6px;left:6px;background:#BD5535;color:#fff;font-size:8px;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:2px">NOVO</span>' : '') + '</div>' +
     '<div style="padding:7px 8px 8px;flex:1;display:flex;flex-direction:column">' +
-    '<div style="font-family:Jockey One,Arial;font-size:13px;line-height:1.1;color:#261915">' + esc(String(p.nome).replace(/^(Camiseta|Boné) /, '')) + '</div>' +
+    '<div style="font-family:Jockey One,Arial;font-size:13px;line-height:1.1;color:#261915">' + esc(String(p.nome_portal || p.nome).replace(/^(Camiseta|Boné) /, '')) + '</div>' +
     '<div style="font-size:8px;color:#6b5a54;line-height:1.35;margin-top:2px">' + esc(p.cores || '') + '<br>Tam. ' + esc(p.tamanhos || '') + '<br>Ref. ' + esc(p.sku_base) + '</div>' +
     '<div style="margin-top:auto;padding-top:4px;font-family:Jockey One,Arial;font-size:17px;color:#BD5535">' + x.pr.txt + '</div></div></div>';
 }
