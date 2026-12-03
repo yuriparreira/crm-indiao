@@ -3,7 +3,7 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.3';
+import { initPedidos, abrirPedidos, podePedidos } from './pedidos.js?v=5.3b';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
 var SUPABASE_URL = 'https://lnihrsdpogrtoqodbmtu.supabase.co';
@@ -1445,10 +1445,10 @@ function telaLogin(msg) {
   document.getElementById('bnav').classList.add('hidden');
   var v = document.getElementById('view'); v.className = '';
   v.innerHTML = '<div class="login-wrap"><div class="lg-box">' + penaSvg() + logoSvg() +
-    '<h1>CRM Atacado</h1><p>Digite o seu e-mail de acesso. Você recebe um <b>código de 6 dígitos</b> por e-mail para digitar aqui (também funciona tocar no link do e-mail, no mesmo navegador).</p>' +
+    '<h1>CRM Atacado</h1><p>Digite o seu e-mail de acesso. Você recebe um <b>código de acesso</b> por e-mail para digitar aqui (também funciona tocar no link do e-mail, no mesmo navegador).</p>' +
     '<form id="fLogin" autocomplete="on"><label for="lgEmail">E-mail</label><input class="fld" id="lgEmail" type="email" autocomplete="email" required placeholder="nome@exemplo.com">' +
     '<button class="btn primary" id="lgBtn">Receber código de acesso</button></form>' +
-    '<form id="fCod" class="hidden" autocomplete="one-time-code"><label for="lgCod">Código do e-mail</label><input class="fld" id="lgCod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" placeholder="000000" style="font-size:24px;letter-spacing:6px;text-align:center">' +
+    '<form id="fCod" class="hidden" autocomplete="one-time-code"><label for="lgCod">Código do e-mail</label><input class="fld" id="lgCod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" placeholder="código do e-mail" style="font-size:24px;letter-spacing:4px;text-align:center">' +
     '<button class="btn primary" id="lgEntrar">Entrar</button><button type="button" class="btn" id="lgOutro">Usar outro e-mail</button></form>' +
     '<div class="lg-msg" id="lgMsg">' + esc(msg || '') + '</div></div></div>';
   var emailLg = '';
@@ -1469,7 +1469,7 @@ function telaLogin(msg) {
   document.getElementById('fCod').addEventListener('submit', function (e) {
     e.preventDefault();
     var cod = document.getElementById('lgCod').value.replace(/\D/g, ''), bt = document.getElementById('lgEntrar'), m = document.getElementById('lgMsg');
-    if (cod.length < 6) { m.textContent = 'Digite os números do código do e-mail.'; return; }
+    if (cod.length < 6) { m.textContent = 'Digite todos os números do código do e-mail.'; return; }
     bt.disabled = true; m.textContent = 'Conferindo…';
     sb.auth.verifyOtp({ email: emailLg, token: cod, type: 'email' }).then(function (r) {
       bt.disabled = false;

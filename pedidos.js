@@ -621,7 +621,7 @@ function onClick(e) {
     case 'compartilhar': compartilhar(false); break;
     case 'baixarPdf': compartilhar(true); break;
     case 'whatsTexto': whatsTexto(); break;
-    case 'liberar': CTX.sb.rpc('pedido_liberar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido liberado ✓'); abrirPedido(P.res.id); }).catch(function (x) { CTX.toast(x.message, true); }); break;
+    case 'liberar': CTX.sb.rpc('pedido_liberar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido liberado ✓ Indo para o Tiny…'); return CTX.sb.functions ? CTX.sb.functions.invoke('pedido-tiny', { body: { pedido_id: P.res.id } }).catch(function () { return null; }) : null; }).then(function () { abrirPedido(P.res.id); }).catch(function (x) { CTX.toast(x.message, true); }); break;
     case 'cancelar': if (confirm('Cancelar o pedido ' + cod(P.res) + '?')) CTX.sb.rpc('pedido_cancelar', { p_id: P.res.id }).then(q).then(function () { CTX.toast('Pedido cancelado'); telaLista(); }).catch(function (x) { CTX.toast(x.message, true); }); break;
     case 'editar': editarPedido(); break;
     case 'precos': telaPrecos(); break;
