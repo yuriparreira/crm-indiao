@@ -587,3 +587,10 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 .cfg-atalho b{display:block}
 .cfg-atalho small{display:block;color:var(--muted);font-size:12.5px}
 @media (min-width:700px){.cfg-idx{margin:0 0 14px;padding:0}.cfg-ats{grid-template-columns:repeat(2,minmax(0,1fr))}.cfg-ats.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* v5.38 · vários segmentos no filtro */
+.pf-segs{display:grid;gap:6px}
+.f .pf-seg,.pf-seg{display:flex;color:var(--brown);font-weight:400;margin:0;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px;cursor:pointer;font-size:14.5px}
+.pf-seg input{width:20px;height:20px;flex:none;accent-color:var(--brown)}
+.pf-seg span{flex:1;min-width:0}
+.pf-seg small{color:var(--muted);font-size:12.5px}
+.pf-seg.on{border-color:var(--brown);background:var(--gray-soft)}

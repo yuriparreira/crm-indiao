@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.37';
-var VERSAO = '5.37';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.38';
+var VERSAO = '5.38';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -708,10 +708,10 @@ var ICON_FILTRO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" s
 var CD = { lat: -22.704, lng: -46.985 }, MUN = null, MUN_P = null, LS_PF = 'crm_pfiltro_v1';
 var RAIOS = [[0, 'Qualquer distância'], [50, 'Até 50 km do CD'], [100, 'Até 100 km do CD'], [200, 'Até 200 km do CD'], [500, 'Até 500 km do CD']];
 var SEM_SEG = '(sem segmento)';
-function pfLer() { var o = {}; try { o = JSON.parse(localStorage.getItem(LS_PF) || '{}') || {}; } catch (e) { o = {}; } return { uf: o.uf || '', cid: o.cid || '', raio: +o.raio || 0, seg: o.seg || '' }; }
+function pfLer() { var o = {}; try { o = JSON.parse(localStorage.getItem(LS_PF) || '{}') || {}; } catch (e) { o = {}; } return { uf: o.uf || '', cid: o.cid || '', raio: +o.raio || 0, segs: Array.isArray(o.segs) ? o.segs : o.seg ? [o.seg] : [] }; }   // v5.38: vários segmentos
 S.pf = pfLer();
 function pfSalvar() { try { localStorage.setItem(LS_PF, JSON.stringify(S.pf)); } catch (e) { /* sem espaço */ } }
-function pfN() { var f = S.pf; return (f.uf ? 1 : 0) + (f.cid ? 1 : 0) + (f.raio ? 1 : 0) + (f.seg ? 1 : 0); }
+function pfN() { var f = S.pf; return (f.uf ? 1 : 0) + (f.cid ? 1 : 0) + (f.raio ? 1 : 0) + (f.segs.length ? 1 : 0); }
 function chaveMun(t) { return chaveCidade(t).replace(/[^a-z0-9]+/g, ' ').trim(); }
 function carregarMun() {
   if (MUN || MUN_P) return MUN_P;
@@ -733,27 +733,29 @@ function pfAplica(rows, f) {
   return rows.filter(function (x) {
     if (f.uf && String(x.uf || '').toUpperCase() !== f.uf) return false;
     if (f.cid && chaveMun(x.cidade) !== f.cid) return false;
-    if (f.seg && (x.segmento || SEM_SEG) !== f.seg) return false;
+    if (f.segs && f.segs.length && f.segs.indexOf(x.segmento || SEM_SEG) < 0) return false;
     if (f.raio && MUN) { var k = kmCD(x); if (k == null || k > f.raio) return false; }
     return true;
   });
 }
-function pfSemLocal(rows) { return S.pf.raio && MUN ? pfAplica(rows, { uf: S.pf.uf, cid: S.pf.cid, seg: S.pf.seg, raio: 0 }).filter(function (x) { return kmCD(x) == null; }).length : 0; }
+function pfSemLocal(rows) { return S.pf.raio && MUN ? pfAplica(rows, { uf: S.pf.uf, cid: S.pf.cid, segs: S.pf.segs, raio: 0 }).filter(function (x) { return kmCD(x) == null; }).length : 0; }
 function pfResumo() {
   var f = S.pf, t = [];
   if (f.cid) { var c = xs().filter(function (x) { return chaveMun(x.cidade) === f.cid; })[0]; t.push((c ? c.cidade : f.cid) + '/' + f.uf); }
   else if (f.uf) t.push(f.uf);
   if (f.raio) t.push('até ' + f.raio + ' km do CD');
-  if (f.seg) t.push(f.seg);
+  if (f.segs.length) t.push(f.segs.length > 2 ? f.segs.length + ' segmentos' : f.segs.join(' ou '));
   return t.join(' · ');
 }
 function opt(v, txt, sel) { return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(txt) + '</option>'; }
 function openFiltros() { S.sheet = { type: 'pf' }; F = { id: 'pf' }; if (S.pf.raio) carregarMun(); renderFiltros(); }
 function renderFiltros() {
+  var pbEl = document.querySelector('#panel .pb'), rol = S.sheet && S.sheet.type === 'pf' && pbEl ? pbEl.scrollTop : 0;
   var X = xs(), f = S.pf, cnt = {};
   var ufs = {}; X.forEach(function (x) { var u = String(x.uf || '').toUpperCase(); if (u) ufs[u] = (ufs[u] || 0) + 1; });
   var cids = {}; if (f.uf) X.forEach(function (x) { if (String(x.uf || '').toUpperCase() === f.uf && x.cidade) { var k = chaveMun(x.cidade); if (!cids[k]) cids[k] = { n: 0, t: x.cidade }; cids[k].n++; } });
   X.forEach(function (x) { var s = x.segmento || SEM_SEG; cnt[s] = (cnt[s] || 0) + 1; });
+  f.segs.forEach(function (s) { if (!(s in cnt)) cnt[s] = 0; });   // marcado e sem lojas: aparece para desmarcar
   var n = pfAplica(X).length, semLoc = pfSemLocal(X);
   var h = '<div class="ph"><div style="min-width:0"><h2>Filtros</h2><div class="sub">Prospecção · ' + X.length + ' lojas na sua lista</div></div><button class="x" data-act="close" aria-label="Fechar">×</button></div><div class="pb">' +
     '<div class="f"><label>Estado</label><select class="fld" data-pf="uf">' + opt('', 'Todos os estados', f.uf) +
@@ -763,13 +765,21 @@ function renderFiltros() {
     '<div class="f" style="margin-top:12px"><label>Distância do CD (Jaguariúna)</label><select class="fld" data-pf="raio">' +
       RAIOS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === f.raio ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
       (f.raio && !MUN ? '<div class="note">Calculando as distâncias…</div>' : semLoc ? '<div class="note">' + semLoc + (semLoc > 1 ? ' lojas sem localização ficam' : ' loja sem localização fica') + ' de fora (cidade não encontrada). Distância em linha reta até o centro da cidade.</div>' : f.raio ? '<div class="note">Distância em linha reta até o centro da cidade.</div>' : '') + '</div>' +
-    '<div class="f" style="margin-top:12px"><label>Segmento</label><select class="fld" data-pf="seg">' + opt('', 'Todos os segmentos', f.seg) +
-      Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); }).map(function (s) { return opt(s, s + ' (' + cnt[s] + ')', f.seg); }).join('') + '</select></div>' +
+    '<div class="f" style="margin-top:12px"><label>Segmento <small style="font-weight:400">· marque um ou mais; nenhum = todos</small></label><div class="pf-segs">' +
+      Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); }).map(function (s) {
+        return '<label class="pf-seg' + (f.segs.indexOf(s) >= 0 ? ' on' : '') + '"><input type="checkbox" data-pfseg="' + esc(s) + '"' + (f.segs.indexOf(s) >= 0 ? ' checked' : '') + '><span>' + esc(s) + '</span><small>' + cnt[s] + '</small></label>';
+      }).join('') + '</div></div>' +
     '</div><div class="pf"><button class="btn" data-act="pfLimpar"' + (pfN() ? '' : ' disabled') + '>Limpar</button><button class="btn primary" data-act="close">Ver ' + n + (n === 1 ? ' loja' : ' lojas') + '</button></div>';
   paint(h);
   document.getElementById('panel').classList.add('compact');
+  var pb2 = document.querySelector('#panel .pb'); if (pb2 && rol) pb2.scrollTop = rol;
 }
 document.addEventListener('change', function (e) {
+  var sg = e.target.dataset && e.target.dataset.pfseg;
+  if (sg != null) {
+    S.pf.segs = S.pf.segs.filter(function (x) { return x !== sg; }); if (e.target.checked) S.pf.segs.push(sg);
+    S.pmore = 0; pfSalvar(); renderFiltros(); render(); return;
+  }
   var k = e.target.dataset && e.target.dataset.pf; if (!k) return;
   var v = e.target.value;
   if (k === 'raio') { S.pf.raio = +v || 0; if (S.pf.raio) carregarMun(); }
@@ -1452,7 +1462,7 @@ document.addEventListener('click', function (e) {
   switch (d.act) {
     case 'close': closeSheet(); break;
     case 'pfiltros': openFiltros(); break;
-    case 'pfLimpar': S.pf = { uf: '', cid: '', raio: 0, seg: '' }; S.pmore = 0; pfSalvar(); if (S.sheet && S.sheet.type === 'pf') renderFiltros(); render(); break;
+    case 'pfLimpar': S.pf = { uf: '', cid: '', raio: 0, segs: [] }; S.pmore = 0; pfSalvar(); if (S.sheet && S.sheet.type === 'pf') renderFiltros(); render(); break;
     case 'new': if (S.tab === 'prosp' || D.papel === 'sdr') openNewX(); else openNew(); break;
     case 'newPed': closeSheet(); S.tab = 'pedidos'; S.pedNovo = true; render(); window.scrollTo(0, 0); break;
     case 'refreshD': refresh(false); break;
