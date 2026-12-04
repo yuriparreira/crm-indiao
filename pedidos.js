@@ -78,10 +78,12 @@ async function baixarCatalogo(sb) {
   (q(r[2]) || []).forEach(function (x) { (est[x.sku_base] = est[x.sku_base] || []).push(x); });
   var fotos = prods.filter(function (p) { return p.foto && p.foto.indexOf('img/') !== 0; }).map(function (p) { return p.foto; });
   var urls = {};
+  // v5.34: usa a versão pequena da capa (mini/<caminho>.jpg) quando existir; senão, a original
+  var mini = function (f) { return 'mini/' + f.replace(/\.[^./]+$/, '') + '.jpg'; };
   if (fotos.length) {
-    try { var s = await sb.storage.from('portal').createSignedUrls(fotos, 3600 * 24 * 6); (s.data || []).forEach(function (x) { if (x.signedUrl) urls[x.path] = x.signedUrl; }); } catch (e) { /* sem foto */ }
+    try { var s = await sb.storage.from('portal').createSignedUrls(fotos.concat(fotos.map(mini)), 3600 * 24 * 6); (s.data || []).forEach(function (x) { if (x.signedUrl && x.path) urls[x.path] = x.signedUrl; }); } catch (e) { /* sem foto */ }
   }
-  prods.forEach(function (p) { p.img = !p.foto ? '' : p.foto.indexOf('img/') === 0 ? PORTAL + p.foto : (urls[p.foto] || ''); });
+  prods.forEach(function (p) { p.img = !p.foto ? '' : p.foto.indexOf('img/') === 0 ? PORTAL + p.foto : (urls[mini(p.foto)] || urls[p.foto] || ''); });
   // v5.31: descrição do produto = a do Tiny (cadastro do SKU); a do portal fica para a tabela de preços em PDF
   prods.forEach(function (p) { var e = (est[p.sku_base] || []).filter(function (x) { return x.nome; })[0]; p.nome_portal = p.nome; if (e) p.nome = e.nome; });
   var maisNovo = null;
