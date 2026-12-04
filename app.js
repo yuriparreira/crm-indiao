@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.36';
-var VERSAO = '5.36';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.37';
+var VERSAO = '5.37';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -122,7 +122,8 @@ function rel(iso) {
 function money(v) { return v === '' || v == null ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }); }
 function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
 function digits(p) { return String(p || '').replace(/\D/g, ''); }
-function euSou(resp) { var n = String(resp || '').trim() || (D.admin ? '' : D.me); return n; }
+// v5.37: a mensagem sai em nome de quem está logado (o Gestor genérico não assina); no playbook vale o placeholder [seu nome]
+function euSou(resp) { var r = String(resp || '').trim(); if (/^\[/.test(r)) return r; var me = D.me && D.me !== 'Gestor' ? D.me : ''; return me || r; }
 function waUrl(phone, msg) {
   var d = digits(phone); if (d.length < 10) return '';
   if (d.length <= 11) d = '55' + d;
@@ -253,8 +254,8 @@ function openPlaybook() {
   var h = head('Playbook e roteiros', 'Abertura e qualificação de lojistas') + '<div class="pb">' +
     (url ? '<a class="btn dark" style="display:block;text-align:center;text-decoration:none" href="' + esc(url) + '" target="_blank" rel="noopener">📘 Abrir o playbook completo (PDF)</a>' : '') +
     '<div class="lbl">Regras do jogo</div><ul style="margin:0;padding-left:18px;font-size:14px;color:var(--brown3);line-height:1.5">' +
-    '<li>Quem abre o contato desperta interesse e qualifica. <b>Catálogo e condições ficam com o ' + esc(closer) + '.</b></li>' +
-    '<li>Só diga o que é verdade: a loja foi encontrada numa busca por lojas country na cidade.</li>' +
+    '<li>Quem abre o contato desperta interesse, oferece o catálogo e qualifica. <b>Condições comerciais ficam com o ' + esc(closer) + '.</b></li>' +
+    '<li>Só diga o que é verdade: a loja foi escolhida numa busca por lojas country da região.</li>' +
     '<li>Um toque por vez, na ordem da cadência. Depois de cada toque, registre no CRM: o próximo passo é agendado sozinho.</li>' +
     '<li>Respondeu? Qualifique (decisor, CNPJ, marcas, época de compra) e use "Passar para o ' + esc(closer) + '".</li>' +
     '<li>Na ficha da loja, o botão WhatsApp já abre com a mensagem da etapa e o nome da loja preenchidos.</li></ul>' +
@@ -483,23 +484,26 @@ function etapaSugerida(x) {
   return '';
 }
 function roteiro(x, etapa) {
-  // Quem abre o contato desperta interesse e qualifica; catálogo e condições ficam com o closer
+  // Quem abre o contato desperta interesse, oferece o catálogo e qualifica; condições comerciais ficam com o closer
   var nome = euSou(x.resp), eu = nome ? 'Aqui é ' + nome + ', da Indião Store' : 'Aqui é da Indião Store';
   // Só afirmações verdadeiras: a loja foi encontrada numa busca online por lojas country na cidade
   var loja = x.loja || 'sua loja';
   var cidade = String(x.cidade || '').split('/')[0].trim();
   var onde = cidade ? ' em ' + cidade : '';
-  var achei = 'Estou procurando lojas country' + onde + ' para o nosso programa de lojistas parceiros e encontrei a ' + (x.loja || 'loja de vocês') + '.';
   var e = String(etapa || '');
-  if (/^D0/.test(e)) return 'Oi, tudo bem? ' + eu + ', marca de moda country. ' + achei + ' Acho que a Indião tem tudo a ver com o público de vocês. Vocês trabalham com marcas country na loja?';
+  // v5.37: 1º contato por WhatsApp aprovado pelo Yuri em 04/12/2026
+  if (/^D0/.test(e)) return 'Olá, tudo bem? ' + eu + ', a marca de moda country do Indião, da dupla Us Agroboy.\n\n' +
+    'Estamos escolhendo algumas lojas da região para revender a marca, e a ' + (x.loja || 'loja de vocês') + ' chamou a nossa atenção: tem o público e o estilo que combinam com a Indião.\n\n' +
+    'Temos camisetas em algodão pima, bonés e acessórios com pronta entrega. Quem revende recebe fotos e conteúdos prontos para as redes sociais e tem atendimento direto com o nosso consultor comercial.\n\n' +
+    'Posso te enviar o catálogo para você conhecer as peças?';
   if (/^D2/.test(e)) return 'Oi! Passando para saber se você viu minha mensagem. Se fizer sentido, te conto rapidinho como funciona a parceria da Indião para lojistas.';
-  if (/insta/i.test(e)) return 'Oi! ' + eu + ', marca de moda country. Estou procurando lojas country' + onde + ' para o nosso programa de lojistas parceiros e encontrei o perfil de vocês. Acho que a Indião combina com o público da loja. Posso te contar como funciona a parceria?';
-  if (/liga/i.test(e)) return 'Oi, tudo bem? ' + eu + ', marca de moda country. Falo com quem cuida das compras da ' + loja + '? (Se não for a pessoa: qual o nome de quem decide e o melhor horário para falar?) Estou procurando lojas country' + onde + ' para o nosso programa de lojistas parceiros e encontrei vocês. Vocês trabalham com marcas country? Posso pedir para o nosso consultor comercial te mandar o catálogo e as condições pelo WhatsApp? Qual o melhor número?';
+  if (/insta/i.test(e)) return 'Oi! ' + eu + ', marca de moda country. Estou procurando lojas country' + onde + ' para revender a marca e encontrei o perfil de vocês. Acho que a Indião combina com o público da loja. Posso te contar como funciona a parceria?';
+  if (/liga/i.test(e)) return 'Oi, tudo bem? ' + eu + ', marca de moda country. Falo com quem cuida das compras da ' + loja + '? (Se não for a pessoa: qual o nome de quem decide e o melhor horário para falar?) Estou procurando lojas country' + onde + ' para revender a marca e encontrei vocês. Vocês trabalham com marcas country? Posso pedir para o nosso consultor comercial te mandar o catálogo e as condições pelo WhatsApp? Qual o melhor número?';
   if (/qualif/i.test(e)) return 'Que bom! Para eu já deixar tudo certo com o nosso consultor comercial: quem decide as compras aí na loja? Vocês têm CNPJ? Quais marcas trabalham hoje e em que época costumam fazer os pedidos?';
-  if (/site|inbound/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Recebi seu cadastro no programa de lojistas parceiros da Indião. Para eu te passar as condições certinhas: qual o nome da loja e a cidade? Vocês já trabalham com moda country?';
+  if (/site|inbound/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Recebi seu cadastro para revender a Indião. Para eu te passar as condições certinhas: qual o nome da loja e a cidade? Vocês já trabalham com moda country?';
   if (/^D10/.test(e)) return 'Oi! Última mensagem por aqui para não incomodar. Se em algum momento fizer sentido para a ' + loja + ' conhecer a Indião para revenda, é só me chamar.';
   if (/^D14|encerr/i.test(e)) return 'Oi! Vou encerrar o contato por aqui. Quando quiser conhecer a parceria de lojistas da Indião Store, é só me chamar. Abraço!';
-  if (/reativ/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Entrei em contato um tempo atrás sobre o programa de lojistas parceiros da Indião. Queria saber se agora faz sentido para a ' + loja + ' conhecer a marca.';
+  if (/reativ/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Entrei em contato um tempo atrás sobre revender a Indião. Queria saber se agora faz sentido para a ' + loja + ' conhecer a marca.';
   if (/retorno/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Combinamos de falar hoje. Podemos seguir com a conversa sobre a parceria da Indião para a ' + loja + '?';
   return 'Oi! ' + eu + '.';
 }
