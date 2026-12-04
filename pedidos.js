@@ -1363,8 +1363,12 @@ function reabrir() {
   if (!root()) return;
   if (P.tela === 'produtos') telaProdutos(); else if (P.tela === 'revisar') telaRevisar(); else if (P.tela === 'lista') telaLista();
 }
+// v5.36: atalhos da aba Configurações do CRM (gestor): abre Preços de atacado, a lista "Aguardando liberação" ou a tabela em PDF
+var IR = null;
+export function irPedidos(onde) { IR = onde; }
 export function abrirPedidos(novo) {
   if (!root()) return;
+  if (IR) { var o = IR; IR = null; if (o === 'precos') return telaPrecos(); if (o === 'liberar') { P.filtro = 'liberar'; return telaLista(); } if (o === 'tabelaPdf') { telaLista(); return exportarTabela(); } }
   if (novo) { fecharMatriz0(); P.ped = null; P.loja = null; P.busca = ''; return telaLoja(); }   // v5.9: "+" do celular / Novo pedido da faixa lateral
   if (P.tela === 'produtos' && P.ped) return telaProdutos();
   if (P.tela === 'revisar' && P.ped) return telaRevisar();

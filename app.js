@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos } from './pedidos.js?v=5.35';
-var VERSAO = '5.35';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.36';
+var VERSAO = '5.36';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -391,8 +391,8 @@ function viewPainel() {
   var sem60 = P.filter(function (p) { var d = semCompra(p); return p.status !== 'Encerrado' && d != null && d > 60; }).length;
   var outros = rec - soma(P, function (p) { return Number(p.vendTotal); });
 
-  out += '<div class="pn" style="margin-bottom:16px">' + placarEquipe() + metasEditor() + '</div>';
-  out += '<div class="links" style="margin:-6px 0 14px"><button data-act="acessos">👥 Acessos ao CRM</button><button data-act="expL">⬇️ Leads (CSV)</button><button data-act="expX">⬇️ Prospecção (CSV)</button><button data-act="expPV">⬇️ Pós-venda (CSV)</button></div>';
+  out += '<div class="pn" style="margin-bottom:16px">' + placarEquipe() + '</div>';
+  out += '<button class="cfg-atalho" data-tab="config">' + ICON_CFG + '<span><b>Configurações</b><small>Acessos da equipe, metas, preços, integrações e exportações</small></span><span class="ch">›</span></button>';
   out += '<div class="pn">' +
     '<section class="pc full"><div class="lbl">Precisa de atenção agora <span class="n" style="color:var(--late)">' + att.length + '</span></div>' +
     '<p class="hint">Leads novos sem resposta há mais de 24h, ações atrasadas, lojas que responderam e ainda não foram qualificadas e clientes com follow-up atrasado. Toque para abrir.</p>' +
@@ -1336,9 +1336,10 @@ function nav() {
   if (!sdr) topo.push(['visitas', 'Visitas', ICON.pin, 0]); // v5.29: visitas de volta ao menu, simplificadas por dia
   topo.push(['placar', 'Placar', ICON.chart, 0]);
   if (D.admin) topo.push(['painel', 'Painel', ICON_PAINEL, 0]);
+  if (D.admin) topo.push(['config', 'Configurações', ICON_CFG, 0]);   // v5.36: acessos, metas, preços, integrações e exportações
   var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
   if (ok.indexOf(S.tab) < 0) S.tab = 'hoje';
-  var naMais = ['visitas', 'painel', 'placar', 'prosp', 'funil'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
+  var naMais = ['visitas', 'painel', 'config', 'placar', 'prosp', 'funil'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
   // v5.4: no computador o menu é uma faixa lateral com ícone e nome (como o Mercos); no celular continua embaixo
   // v5.9: faixa lateral com as ações no topo (Novo pedido / Novo lead), as abas e, embaixo, quem está logado, Atualizar e Sair
   var ped = podePedidos(D.papel) && !sdr, nomeLead = S.tab === 'prosp' || sdr ? 'Nova loja' : 'Novo lead';
@@ -1369,13 +1370,13 @@ function render() {
   var v = document.getElementById('view');
   var focus = document.activeElement && document.activeElement.id === 'q';
   v.className = S.tab === 'funil' && window.innerWidth >= 760 ? 'wide' : '';
-  v.innerHTML = S.tab === 'pedidos' ? '<div id="pedRoot"></div>' : S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'visitas' ? viewVisitas() :
+  v.innerHTML = S.tab === 'pedidos' ? '<div id="pedRoot"></div>' : S.tab === 'funil' ? viewFunil() : S.tab === 'clientes' ? viewClientes() : S.tab === 'prosp' ? viewProsp() : S.tab === 'painel' && D.admin ? viewPainel() : S.tab === 'config' && D.admin ? viewConfig() : S.tab === 'visitas' ? viewVisitas() :
     S.tab === 'placar' ? viewPlacar() : S.tab === 'mais' ? viewMais() : viewHoje();
   // v5.12: no celular, telas abertas pelo menu Mais ganham "‹ Mais" no topo (no iPhone instalado não há o voltar do navegador)
-  if (['funil', 'prosp', 'placar', 'painel', 'visitas'].indexOf(S.tab) >= 0 && (S._baixo || []).indexOf(S.tab) < 0) v.insertAdjacentHTML('afterbegin', '<button class="back-mais" data-tab="mais"><span aria-hidden="true">‹</span> Mais</button>');
+  if (['funil', 'prosp', 'placar', 'painel', 'config', 'visitas'].indexOf(S.tab) >= 0 && (S._baixo || []).indexOf(S.tab) < 0) v.insertAdjacentHTML('afterbegin', '<button class="back-mais" data-tab="mais"><span aria-hidden="true">‹</span> Mais</button>');
   if (S.tab === 'visitas') loadVisitas();
   if (S.tab === 'pedidos') { abrirPedidos(S.pedNovo); S.pedNovo = false; }
-  if (S.tab === 'painel' || S.tab === 'placar') carregarInteg();
+  if (S.tab === 'config') { carregarInteg(); carregarEquipe(); }
   try { history.replaceState(null, '', location.search + '#' + S.tab); } catch (e) { /* sem histórico */ }
   if (focus) { var q = document.getElementById('q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
@@ -2389,30 +2390,112 @@ function prestCSV() {
 }
 
 /* ---------- acessos ao CRM (gestor) ---------- */
-async function openAcessos() {
-  var perfis = q(await sb.from('perfis').select('*').order('nome'));
-  S.sheet = { type: 'acessos' };
-  openWide(head('Acessos ao CRM', 'Quem entra com qual e-mail') + '<div class="pb">' +
-    '<div class="tw"><table class="pt left"><thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Prazo livre</th><th>Supervisor</th><th>Ativo</th></tr></thead><tbody>' +
-    perfis.map(function (p) { return '<tr><td>' + esc(p.nome) + '</td><td>' + esc(p.email) + '</td><td><select class="fld" data-papel="' + esc(p.email) + '">' + optList(['gestor', 'vendas', 'representante', 'sdr'], p.papel) + '</select></td>' +
-      '<td>' + (['vendas', 'representante'].indexOf(p.papel) >= 0 ? '<input class="fld" type="number" min="1" max="365" inputmode="numeric" placeholder="não" style="width:80px" data-prazolivre="' + esc(p.email) + '" value="' + (p.prazo_livre_max_dias || '') + '"> dias' : (p.papel === 'gestor' ? 'sem limite' : '—')) + '</td>' +
-      '<td>' + (['vendas', 'representante'].indexOf(p.papel) >= 0 ? '<input type="checkbox" data-supervisor="' + esc(p.email) + '"' + (p.supervisor ? ' checked' : '') + ' style="width:22px;height:22px">' : '—') + '</td>' +
-      '<td><input type="checkbox" data-ativo="' + esc(p.email) + '"' + (p.ativo ? ' checked' : '') + ' style="width:22px;height:22px"></td></tr>'; }).join('') + '</tbody></table></div>' +
-    '<p class="note">gestor vê e edita tudo · vendas vê os leads e clientes dele e monta roteiros · sdr vê a prospecção e os leads dele.<br>Prazo livre: até quantos dias (última parcela) o vendedor pode negociar um prazo fora da lista sem liberação. Vazio = todo prazo negociado vai para liberação do gestor.<br>Supervisor: vê as vendas de todos (pedidos do app e vendas no Tiny), como o gestor. Os demais só veem as próprias.</p>' +
-    '<div class="lbl">Liberar acesso</div><div class="fgrid">' +
-    '<div><label>Nome no CRM (ex.: Lucas)</label><input class="fld" id="us-nome"></div><div><label>E-mail</label><input class="fld" id="us-email" type="email"></div>' +
-    '<div><label>Papel</label><select class="fld" id="us-papel">' + optList(['sdr', 'vendas', 'gestor'], 'sdr') + '</select></div><div><label>Nome no Olist Tiny</label><input class="fld" id="us-tiny"></div></div>' +
-    '<button class="btn primary" style="width:100%;margin-top:8px" data-act="userSave">Liberar acesso</button>' +
-    '<div class="note">O nome tem que ser igual ao usado nas lojas e leads (Pedro, Lucas, Ian, Yuri). A pessoa entra em crm.indiaostore.com.br com esse e-mail.</div></div>');
+/* ---------- v5.36 · aba Configurações (gestor): equipe e acessos, metas, pedidos e preços, integrações, exportações ---------- */
+var ICON_CFG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+var PAPEIS = [['gestor', 'Gestor'], ['vendas', 'Vendas'], ['representante', 'Representante'], ['sdr', 'Pré-vendas (SDR)']];
+var PAPEL_TXT = { gestor: 'vê e edita tudo, inclusive esta tela', vendas: 'leads, clientes e pedidos dele; supervisor vê os de todos', representante: 'pedidos e clientes da carteira dele', sdr: 'prospecção e leads dele' };
+var EQUIPE = null;
+function erroPerfil(m) {
+  if (/perfis_papel_check/.test(m || '')) return 'O papel Representante ainda não foi liberado no banco (aguarda o aprovo do Yuri). Use Vendas por enquanto.';
+  if (/duplicate key|perfis_pkey/.test(m || '')) return 'Esse e-mail já tem acesso.';
+  return m;
+}
+function irParaPedidos(onde) { irPedidos(onde); S.tab = 'pedidos'; closeSheet(); render(); window.scrollTo(0, 0); }
+function viewConfig() {
+  var sec = function (id, ic, tit, sub, corpo, acao) {
+    return '<section class="cfg" id="' + id + '"><div class="cfg-hd"><span class="cfg-ic">' + ic + '</span><div class="cfg-tt"><h2>' + tit + '</h2><small>' + sub + '</small></div>' + (acao || '') + '</div>' + corpo + '</section>';
+  };
+  var at = function (act, tit, sub) { return '<button class="cfg-at" data-act="' + act + '"><span><b>' + tit + '</b><small>' + sub + '</small></span><span class="ch">›</span></button>'; };
+  return '<h1>Configurações</h1><div class="date">Só o gestor vê esta aba</div>' +
+    '<div class="cfg-idx">' + [['cfg-equipe', 'Equipe'], ['cfg-metas', 'Metas'], ['cfg-pedidos', 'Pedidos e preços'], ['cfg-integ', 'Integrações'], ['cfg-dados', 'Exportar']].map(function (x) { return '<button type="button" data-ancora="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    sec('cfg-equipe', ICON.users, 'Equipe e acessos', 'Quem entra no CRM, com qual e-mail e papel',
+      '<div id="cfgEquipe" class="cfg-list">' + (EQUIPE ? equipeHtml() : '<p class="note">Carregando…</p>') + '</div>' +
+      '<p class="note">' + PAPEIS.map(function (p) { return '<b>' + p[1] + '</b>: ' + PAPEL_TXT[p[0]]; }).join(' · ') + '.</p>',
+      '<button class="btn primary cfg-add" data-act="userNovo">+ Liberar acesso</button>') +
+    '<div id="cfg-metas" class="cfg-metas">' + metasEditor() + '</div>' +
+    sec('cfg-pedidos', ICON_PED, 'Pedidos e preços', 'App de pedido (força de vendas)',
+      '<div class="cfg-ats">' + at('cfgLiberar', 'Pedidos aguardando liberação', 'Desconto, prazo ou título fora da política') +
+      at('cfgPrecos', 'Preços de atacado', 'Lista "TABELA ATACADO - FOB" do Tiny, ao vivo') +
+      at('cfgTabela', 'Tabela de preços em PDF', 'Para mandar ao lojista') + '</div>' +
+      '<p class="note">Prazo livre e supervisor de cada vendedor ficam em Equipe e acessos (Editar). Condições de uma loja: Pedidos › loja › "Condições desta loja".</p>') +
+    sec('cfg-integ', ICON_CFG, 'Integrações', 'Olist Tiny e rotinas automáticas',
+      '<div id="integ" class="integ"></div><p class="note">Notas fiscais: todo dia às 06:30. Estoque: a cada 15 min (seg–sáb, 8h–19h). Preços de atacado e pedidos do app: de hora em hora. Títulos em aberto: a cada 2 h.</p>') +
+    sec('cfg-dados', ICON.chart, 'Exportar dados', 'Planilha (CSV) para abrir no Excel',
+      '<div class="cfg-ats three">' + at('expL', 'Leads', 'Todos os leads') + at('expX', 'Prospecção', 'Lojas em prospecção') + at('expPV', 'Pós-venda', 'Clientes') + '</div>');
+}
+function equipeHtml() {
+  if (!EQUIPE.length) return '<p class="note">Ninguém com acesso ainda.</p>';
+  var ord = { gestor: 0, vendas: 1, representante: 2, sdr: 3 };
+  return EQUIPE.slice().sort(function (a, b) { return (b.ativo - a.ativo) || (ord[a.papel] - ord[b.papel]) || String(a.nome).localeCompare(String(b.nome)); }).map(function (p) {
+    var vend = ['vendas', 'representante'].indexOf(p.papel) >= 0;
+    var tags = (p.supervisor && vend ? '<span class="tag">Supervisor</span>' : '') + (!p.ativo ? '<span class="tag off">Sem acesso</span>' : '');
+    return '<div class="cfg-p' + (p.ativo ? '' : ' inativo') + '"><div class="cfg-pt"><b>' + esc(p.nome) + '</b>' + tags + '<small>' + esc(p.email) + '</small>' +
+      (p.nome_tiny ? '<small>Tiny: ' + esc(p.nome_tiny) + '</small>' : vend ? '<small class="cfg-av">Sem nome no Tiny: as vendas dele não aparecem</small>' : '') +
+      (vend ? '<small>Prazo livre: ' + (p.prazo_livre_max_dias ? 'até ' + p.prazo_livre_max_dias + ' dias' : 'não (vai para liberação)') + '</small>' : '') + '</div>' +
+      '<div class="cfg-pc"><select class="fld" data-papel="' + esc(p.email) + '" aria-label="Papel de ' + esc(p.nome) + '">' + PAPEIS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === p.papel ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<button class="btn" data-act="userEdit" data-email="' + esc(p.email) + '">Editar</button></div></div>';
+  }).join('');
+}
+function carregarEquipe() {
+  if (!D.admin) return Promise.resolve();
+  return sb.from('perfis').select('*').order('nome').then(function (r) {
+    if (r.error) { toast(r.error.message, true); return; }
+    EQUIPE = r.data || [];
+    var el = document.getElementById('cfgEquipe'); if (el) el.innerHTML = equipeHtml();
+  });
+}
+function abrirUsuario(email) {
+  var p = email ? (EQUIPE || []).filter(function (x) { return x.email === email; })[0] : null;
+  if (email && !p) return;
+  S.sheet = { type: 'usuario' }; F = { id: 'usuario', email: email };
+  var vend = p && ['vendas', 'representante'].indexOf(p.papel) >= 0;
+  var h = head(p ? 'Editar acesso' : 'Liberar acesso', p ? p.nome : 'A pessoa entra em crm.indiaostore.com.br com o e-mail e um código') + '<div class="pb">';
+  if (p) {
+    h += '<div class="f"><label>Nome no CRM</label><input class="fld" value="' + esc(p.nome) + '" disabled><div class="note">O nome liga a pessoa às lojas, leads e vendas. Para trocar, peça ao Comercial.</div></div>' +
+      '<div class="f" style="margin-top:12px"><label>E-mail de acesso</label><input class="fld" id="ue-email" type="email" inputmode="email" autocomplete="off" value="' + esc(p.email) + '"><div class="note">A pessoa passa a entrar com o e-mail novo (o código chega nele).</div></div>' +
+      '<div class="f" style="margin-top:12px"><label>Nome no Olist Tiny (vendedor)</label><input class="fld" id="ue-tiny" value="' + esc(p.nome_tiny || '') + '" placeholder="igual ao cadastro de vendedor no Tiny"></div>' +
+      (vend ? '<div class="f" style="margin-top:12px"><label>Prazo livre (dias da última parcela sem liberação)</label><input class="fld" id="ue-prazo" type="number" min="1" max="365" inputmode="numeric" placeholder="vazio = todo prazo fora da lista vai para liberação" value="' + (p.prazo_livre_max_dias || '') + '"></div>' +
+        '<label class="cfg-chk"><input type="checkbox" id="ue-sup"' + (p.supervisor ? ' checked' : '') + '> <span><b>Supervisor</b><small>Vê as vendas e a carteira de todos e tira pedido em nome dos representantes</small></span></label>' : '') +
+      '<label class="cfg-chk"><input type="checkbox" id="ue-ativo"' + (p.ativo ? ' checked' : '') + '> <span><b>Acesso ativo</b><small>Desmarque para bloquear a entrada sem apagar o histórico</small></span></label>';
+  } else {
+    h += '<div class="f"><label>Nome no CRM (ex.: Lucas)</label><input class="fld" id="us-nome" autocomplete="off"><div class="note">Igual ao usado nas lojas e leads (Pedro, Lucas, Ian, Yuri).</div></div>' +
+      '<div class="f" style="margin-top:12px"><label>E-mail</label><input class="fld" id="us-email" type="email" inputmode="email" autocomplete="off"></div>' +
+      '<div class="f" style="margin-top:12px"><label>Papel</label><select class="fld" id="us-papel">' + PAPEIS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === 'sdr' ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="f" style="margin-top:12px"><label>Nome no Olist Tiny (vendedor e representante)</label><input class="fld" id="us-tiny" placeholder="igual ao cadastro de vendedor no Tiny"></div>';
+  }
+  h += '</div><div class="pf"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="' + (p ? 'userUpd' : 'userSave') + '">' + (p ? 'Salvar' : 'Liberar acesso') + '</button></div>';
+  paint(h);
+  document.getElementById('panel').classList.add('compact');
+}
+async function salvarEdicaoUsuario() {
+  var p = (EQUIPE || []).filter(function (x) { return x.email === F.email; })[0]; if (!p) return;
+  var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : null; };
+  var ck = function (id) { var el = document.getElementById(id); return el ? el.checked : null; };
+  var upd = {}, email = (g('ue-email') || '').toLowerCase(), tiny = g('ue-tiny'), prazo = g('ue-prazo'), sup = ck('ue-sup'), ativo = ck('ue-ativo');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Confira o e-mail.', true); return; }
+  if (email !== p.email) upd.email = email;
+  if ((tiny || null) !== (p.nome_tiny || null)) upd.nome_tiny = tiny || null;
+  if (prazo !== null) { var n = parseInt(prazo, 10); n = n >= 1 && n <= 365 ? n : null; if (n !== (p.prazo_livre_max_dias || null)) upd.prazo_livre_max_dias = n; }
+  if (sup !== null && sup !== !!p.supervisor) upd.supervisor = sup;
+  if (ativo !== null && ativo !== !!p.ativo) upd.ativo = ativo;
+  if (!Object.keys(upd).length) { closeSheet(); return; }
+  var eu = ((await sb.auth.getUser()).data.user || {}).email || '';
+  if (upd.email && p.email.toLowerCase() === eu.toLowerCase() && !confirm('Este é o seu próprio acesso. Depois de salvar, você entra com o e-mail novo. Continuar?')) return;
+  try {
+    var r = q(await sb.from('perfis').update(upd).eq('email', p.email).select('email'));
+    if (!r || !r.length) throw new Error('Sem permissão para alterar este acesso.');
+    toast('Acesso de ' + p.nome + ' atualizado ✓'); closeSheet(); carregarEquipe();
+  } catch (e) { toast(erroPerfil(e.message), true); }
 }
 async function salvarUsuario() {
   var g = function (id) { return document.getElementById(id).value.trim(); };
   var d = { nome: g('us-nome'), email: g('us-email').toLowerCase(), papel: g('us-papel'), nome_tiny: g('us-tiny') || null };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { toast('Confira o e-mail.', true); return; }
   if (!d.nome || !d.email) { toast('Informe o nome e o e-mail.', true); return; }
   var igual = (D.sellers || []).filter(function (s) { return mesmoNome(s, d.nome); })[0];
   if (igual) d.nome = igual;
   else if (!confirm('O nome "' + d.nome + '" ainda não aparece em nenhuma loja ou lead do CRM. Confirma essa grafia?')) return;
-  try { q(await sb.from('perfis').insert(d)); toast('Acesso liberado para ' + d.nome + ' ✓'); openAcessos(); } catch (e) { toast(e.message, true); }
+  try { q(await sb.from('perfis').insert(d)); toast('Acesso liberado para ' + d.nome + ' ✓'); closeSheet(); carregarEquipe(); } catch (e) { toast(erroPerfil(e.message), true); }
 }
 async function exportar(qual) {
   try {
@@ -2653,13 +2736,13 @@ function placarEquipe() {
   var pess = D.sellers.slice();
   var linhas = pess.map(numerosDe);
   var bar = function (v, m) { return m ? '<span class="mtr"><span class="pbar ok" style="display:block"><i style="width:' + Math.min(100, Math.round(100 * v / m)) + '%"></i></span>' : '<span class="mtr">'; };
-  return '<section class="pc full"><div class="lbl">Placar de hoje e do mês</div><p class="hint">Metas do mês (o gestor edita logo abaixo). Atrasados = próximos passos e follow-ups com data vencida (prospecção: toques da cadência).</p>' +
+  return '<section class="pc full"><div class="lbl">Placar de hoje e do mês</div><p class="hint">Metas do mês (o gestor edita em Configurações). Atrasados = próximos passos e follow-ups com data vencida (prospecção: toques da cadência).</p>' +
     '<div class="tw"><table class="pt"><thead><tr><th>Pessoa</th><th>Contatos hoje</th><th>Atrasados</th><th>Mês</th><th>Sem follow-up</th></tr></thead><tbody>' +
     linhas.map(function (r) {
       var mesTxt = r.sdr ? bar(r.qualif, r.m.qualifMes) + r.qualif + (r.m.qualifMes ? '/' + r.m.qualifMes : '') + ' qualificadas</span>' : bar(r.vend, r.m.vendaMes) + money(r.vend) + (r.m.vendaMes ? ' / ' + money(r.m.vendaMes) : '') + '</span>';
       var atr = r.sdr ? r.atrX : r.atrL + r.atrP;
       return '<tr><td><button class="lk" data-vervend="' + esc(r.n) + '">' + esc(r.n) + '</button></td><td>' + bar(r.feitos, r.lim) + r.feitos + '/' + r.lim + '</span></td><td' + (atr ? ' class="bad"' : '') + '>' + atr + '</td><td>' + mesTxt + '</td><td' + (r.semFU ? ' class="bad"' : ' class="mu"') + '>' + r.semFU + '</td></tr>';
-    }).join('') + '</tbody></table></div><div id="integ" class="integ"></div></section>';
+    }).join('') + '</tbody></table></div></section>';
 }
 function viewPlacar() {
   if (D.admin && S.vend === 'Todos') return '<h1>Placar</h1><div class="date">Equipe · ' + esc(mesCurto()) + '</div><div class="pn">' + placarEquipe() + '</div>';
@@ -2688,7 +2771,8 @@ function viewMais() {
   if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
   if (D.papel !== 'sdr') it.push(['data-tab="visitas"', ICON.pin, 'Visitas', 'Dias de visita por rota, na ordem do trajeto']);
   it.push(['data-tab="placar"', ICON.chart, D.admin ? 'Placar da equipe' : 'Meu placar', 'Metas do dia e do mês']);
-  if (D.admin) it.push(['data-tab="painel"', ICON.users, 'Painel do gestor', 'Equipe, funil, origens, perdas, acessos e exportações']);
+  if (D.admin) it.push(['data-tab="painel"', ICON.users, 'Painel do gestor', 'Equipe, funil, origens e perdas']);
+  if (D.admin) it.push(['data-tab="config"', ICON_CFG, 'Configurações', 'Acessos, metas, preços, integrações e exportações']);
   it.push(['data-act="catalogos"', ICON_LIVRO, 'Catálogos', 'Os mesmos do portal, para mandar no WhatsApp']);
   it.push(['data-act="playbook"', ICON.chat, 'Playbook e roteiros', 'Mensagens de cada etapa, prontas para copiar']);
   it.push(['data-act="busca"', ICON.search, 'Buscar loja', 'Em leads, prospecção e clientes']);
@@ -2722,7 +2806,7 @@ function metasEditor() {
       return '<label>' + IND_TXT[k] + '<input class="fld" inputmode="numeric" data-meta="' + esc(n) + '|' + k + '" value="' + (v != null ? v : '') + '" placeholder="sem meta"></label>';
     }).join('') + '</div>';
   }).join('');
-  return '<section class="pc full"><details><summary class="lbl" style="margin:0">Metas de ' + esc(mesCurto()) + '</summary>' +
+  return '<section class="pc full"><details' + (S.tab === 'config' ? ' open' : '') + '><summary class="lbl" style="margin:0">Metas de ' + esc(mesCurto()) + '</summary>' +
     '<p class="hint">Valem para o mês inteiro. Deixe em branco para não ter meta. Cada pessoa vê as dela no "Meu mês" e no Placar.</p>' + linhas +
     '<button class="btn primary" data-act="metasSave" id="btnMetas" style="margin-top:10px">Salvar metas</button></details></section>';
 }
@@ -2833,7 +2917,13 @@ document.addEventListener('click', function (e) {
     case 'viagemSave': salvarViagem(); break;
     case 'despSave': salvarDespesa(); break;
     case 'prestCSV': prestCSV(); break;
-    case 'acessos': openAcessos().catch(function (er) { toast(er.message, true); }); break;
+    case 'acessos': S.tab = 'config'; closeSheet(); render(); window.scrollTo(0, 0); break;
+    case 'userNovo': abrirUsuario(null); break;
+    case 'userEdit': abrirUsuario(d.email); break;
+    case 'userUpd': salvarEdicaoUsuario(); break;
+    case 'cfgPrecos': irParaPedidos('precos'); break;
+    case 'cfgLiberar': irParaPedidos('liberar'); break;
+    case 'cfgTabela': irParaPedidos('tabelaPdf'); break;
     case 'userSave': salvarUsuario(); break;
     case 'expL': case 'expX': case 'expPV': exportar(d.act); break;
     case 'visNew': (async function () {
@@ -2873,10 +2963,15 @@ document.addEventListener('change', function (e) {
   }
   if (t.dataset && t.dataset.pdia) alterarParada(t.dataset.pdia, { dia: Number(t.value) });
   if (t.dataset && t.dataset.incluir && t.value) incluirConta(t.dataset.incluir, t.value, null, t);
-  if (t.dataset && t.dataset.papel) sb.from('perfis').update({ papel: t.value }).eq('email', t.dataset.papel).then(function (r) { toast(r.error ? r.error.message : 'Papel atualizado ✓', !!r.error); });
+  if (t.dataset && t.dataset.papel) sb.from('perfis').update({ papel: t.value }).eq('email', t.dataset.papel).then(function (r) { toast(r.error ? erroPerfil(r.error.message) : 'Papel atualizado ✓', !!r.error); carregarEquipe(); });
   if (t.dataset && t.dataset.prazolivre) { var vpl = parseInt(t.value, 10); vpl = vpl >= 1 && vpl <= 365 ? vpl : null; sb.from('perfis').update({ prazo_livre_max_dias: vpl }).eq('email', t.dataset.prazolivre).then(function (r) { toast(r.error ? r.error.message : (vpl ? 'Prazo livre até ' + vpl + ' dias ✓' : 'Prazo livre desligado ✓'), !!r.error); }); }
   if (t.dataset && t.dataset.supervisor) sb.from('perfis').update({ supervisor: t.checked }).eq('email', t.dataset.supervisor).then(function (r) { toast(r.error ? r.error.message : (t.checked ? 'Supervisor: vê as vendas de todos ✓' : 'Supervisor desligado ✓'), !!r.error); });
   if (t.dataset && t.dataset.ativo) sb.from('perfis').update({ ativo: t.checked }).eq('email', t.dataset.ativo).then(function (r) { toast(r.error ? r.error.message : (t.checked ? 'Acesso ativado ✓' : 'Acesso desativado ✓'), !!r.error); });
 });
 document.addEventListener('toggle', function (e) { if (e.target.id === 'd-vis' && e.target.open) loadVis(); }, true);
 document.addEventListener('input', function (e) { if (e.target.id === 'pc-busca') buscarLoja(e.target.value); });
+// v5.36: índice da aba Configurações (rola até a seção sem mexer no endereço da página)
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-ancora]'); if (!b) return;
+  var el = document.getElementById(b.dataset.ancora); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
