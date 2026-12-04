@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.38';
-var VERSAO = '5.38';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.39';
+var VERSAO = '5.39';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -483,29 +483,52 @@ function etapaSugerida(x) {
   if (x.proxPasso && D.prosp.etapas.some(function (e) { return e.e === x.proxPasso; })) return x.proxPasso;
   return '';
 }
+/* ---------- v5.39 · mensagens dos toques: padrão do app ou o texto que o gestor salvou em Configurações (tabela crm_roteiros) ---------- */
+// Campos trocados na hora de enviar: [seu nome] (quem está logado), [nome da loja] e [cidade].
+// Quem abre o contato desperta interesse, oferece o catálogo e qualifica; condições comerciais ficam com o closer. Só afirmações verdadeiras.
+var ROT_PADRAO = [
+  ['d0', '1º contato · WhatsApp (D0)', 'Primeiro toque, para lojas novas da fila.', function (e) { return /^D0/.test(e); },
+    'Olá, tudo bem? Aqui é [seu nome], da Indião Store, a marca de moda country do Indião, da dupla Us Agroboy.\n\nEstamos escolhendo algumas lojas da região para revender a marca, e a [nome da loja] chamou a nossa atenção: tem o público e o estilo que combinam com a Indião.\n\nTemos camisetas em algodão pima, bonés e acessórios com pronta entrega. Quem revende recebe fotos e conteúdos prontos para as redes sociais e tem atendimento direto com o nosso consultor comercial.\n\nPosso te enviar o catálogo para você conhecer as peças?'],
+  ['d2', 'Lembrete · WhatsApp (D2)', 'Se a loja não respondeu ao 1º contato.', function (e) { return /^D2/.test(e); },
+    'Oi! Passando para saber se você viu minha mensagem. Se fizer sentido, te conto rapidinho como funciona a parceria da Indião para lojistas.'],
+  ['insta', 'Direct · Instagram (D4)', 'Mensagem no perfil da loja.', function (e) { return /insta/i.test(e); },
+    'Oi! Aqui é [seu nome], da Indião Store, marca de moda country. Estou procurando lojas country em [cidade] para revender a marca e encontrei o perfil de vocês. Acho que a Indião combina com o público da loja. Posso te contar como funciona a parceria?'],
+  ['liga', 'Ligação (D7)', 'Roteiro para a ligação. Peça o decisor.', function (e) { return /liga/i.test(e); },
+    'Oi, tudo bem? Aqui é [seu nome], da Indião Store, marca de moda country. Falo com quem cuida das compras da [nome da loja]? (Se não for a pessoa: qual o nome de quem decide e o melhor horário para falar?) Estou procurando lojas country em [cidade] para revender a marca e encontrei vocês. Vocês trabalham com marcas country? Posso pedir para o nosso consultor comercial te mandar o catálogo e as condições pelo WhatsApp? Qual o melhor número?'],
+  ['qualif', 'Respondeu → qualificar', 'A loja respondeu com interesse: colete o que o Pedro precisa.', function (e) { return /qualif/i.test(e); },
+    'Que bom! Para eu já deixar tudo certo com o nosso consultor comercial: quem decide as compras aí na loja? Vocês têm CNPJ? Quais marcas trabalham hoje e em que época costumam fazer os pedidos?'],
+  ['site', 'Lead do site (cadastro de lojista)', 'Primeiro contato com quem preencheu o formulário.', function (e) { return /site|inbound/i.test(e); },
+    'Oi, tudo bem? Aqui é [seu nome], da Indião Store. Recebi seu cadastro para revender a Indião. Para eu te passar as condições certinhas: qual o nome da loja e a cidade? Vocês já trabalham com moda country?'],
+  ['d10', 'Última tentativa · WhatsApp (D10)', 'Sem insistir.', function (e) { return /^D10/.test(e); },
+    'Oi! Última mensagem por aqui para não incomodar. Se em algum momento fizer sentido para a [nome da loja] conhecer a Indião para revenda, é só me chamar.'],
+  ['d14', 'Encerramento (D14)', 'Encerra a cadência com a porta aberta.', function (e) { return /^D14|encerr/i.test(e); },
+    'Oi! Vou encerrar o contato por aqui. Quando quiser conhecer a parceria de lojistas da Indião Store, é só me chamar. Abraço!'],
+  ['reativ', 'Reativação', 'Depois da pausa de 60 dias sem resposta.', function (e) { return /reativ/i.test(e); },
+    'Oi, tudo bem? Aqui é [seu nome], da Indião Store. Entrei em contato um tempo atrás sobre revender a Indião. Queria saber se agora faz sentido para a [nome da loja] conhecer a marca.'],
+  ['retorno', 'Retorno combinado', 'Quando a loja pediu para falar numa data.', function (e) { return /retorno/i.test(e); },
+    'Oi, tudo bem? Aqui é [seu nome], da Indião Store. Combinamos de falar hoje. Podemos seguir com a conversa sobre a parceria da Indião para a [nome da loja]?']
+];
+var LS_ROT = 'crm_rot_v1', ROT_DB = (function () { try { return JSON.parse(localStorage.getItem(LS_ROT) || '{}') || {}; } catch (e) { return {}; } })();
+function carregarRoteiros() {
+  return sb.from('crm_roteiros').select('chave,texto,atualizado_em,atualizado_por').then(function (r) {
+    if (r.error) return;
+    var m = {}; (r.data || []).forEach(function (x) { m[x.chave] = x; }); ROT_DB = m;
+    try { localStorage.setItem(LS_ROT, JSON.stringify(m)); } catch (e) { /* sem espaço */ }
+  }, function () { /* sem internet: fica a cópia */ });
+}
+function rotTexto(k) { var d = ROT_DB[k]; if (d && d.texto) return d.texto; var p = ROT_PADRAO.filter(function (r) { return r[0] === k; })[0]; return p ? p[4] : ''; }
+function preencher(t, x) {
+  var nome = euSou(x.resp), loja = x.loja || 'sua loja', cidade = String(x.cidade || '').split('/')[0].trim();
+  if (nome) t = t.replace(/\[seu nome\]/gi, nome);
+  else t = t.replace(/Aqui é \[seu nome\], da Indião Store/gi, 'Aqui é da Indião Store').replace(/\[seu nome\]/gi, 'Indião Store');
+  if (cidade) t = t.replace(/\[cidade\]/gi, cidade);
+  else t = t.replace(/ (em|de|da|na) \[cidade\]/gi, '').replace(/\[cidade\]/gi, 'sua cidade');
+  return t.replace(/\[nome da loja\]/gi, loja);
+}
 function roteiro(x, etapa) {
-  // Quem abre o contato desperta interesse, oferece o catálogo e qualifica; condições comerciais ficam com o closer
-  var nome = euSou(x.resp), eu = nome ? 'Aqui é ' + nome + ', da Indião Store' : 'Aqui é da Indião Store';
-  // Só afirmações verdadeiras: a loja foi encontrada numa busca online por lojas country na cidade
-  var loja = x.loja || 'sua loja';
-  var cidade = String(x.cidade || '').split('/')[0].trim();
-  var onde = cidade ? ' em ' + cidade : '';
-  var e = String(etapa || '');
-  // v5.37: 1º contato por WhatsApp aprovado pelo Yuri em 04/12/2026
-  if (/^D0/.test(e)) return 'Olá, tudo bem? ' + eu + ', a marca de moda country do Indião, da dupla Us Agroboy.\n\n' +
-    'Estamos escolhendo algumas lojas da região para revender a marca, e a ' + (x.loja || 'loja de vocês') + ' chamou a nossa atenção: tem o público e o estilo que combinam com a Indião.\n\n' +
-    'Temos camisetas em algodão pima, bonés e acessórios com pronta entrega. Quem revende recebe fotos e conteúdos prontos para as redes sociais e tem atendimento direto com o nosso consultor comercial.\n\n' +
-    'Posso te enviar o catálogo para você conhecer as peças?';
-  if (/^D2/.test(e)) return 'Oi! Passando para saber se você viu minha mensagem. Se fizer sentido, te conto rapidinho como funciona a parceria da Indião para lojistas.';
-  if (/insta/i.test(e)) return 'Oi! ' + eu + ', marca de moda country. Estou procurando lojas country' + onde + ' para revender a marca e encontrei o perfil de vocês. Acho que a Indião combina com o público da loja. Posso te contar como funciona a parceria?';
-  if (/liga/i.test(e)) return 'Oi, tudo bem? ' + eu + ', marca de moda country. Falo com quem cuida das compras da ' + loja + '? (Se não for a pessoa: qual o nome de quem decide e o melhor horário para falar?) Estou procurando lojas country' + onde + ' para revender a marca e encontrei vocês. Vocês trabalham com marcas country? Posso pedir para o nosso consultor comercial te mandar o catálogo e as condições pelo WhatsApp? Qual o melhor número?';
-  if (/qualif/i.test(e)) return 'Que bom! Para eu já deixar tudo certo com o nosso consultor comercial: quem decide as compras aí na loja? Vocês têm CNPJ? Quais marcas trabalham hoje e em que época costumam fazer os pedidos?';
-  if (/site|inbound/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Recebi seu cadastro para revender a Indião. Para eu te passar as condições certinhas: qual o nome da loja e a cidade? Vocês já trabalham com moda country?';
-  if (/^D10/.test(e)) return 'Oi! Última mensagem por aqui para não incomodar. Se em algum momento fizer sentido para a ' + loja + ' conhecer a Indião para revenda, é só me chamar.';
-  if (/^D14|encerr/i.test(e)) return 'Oi! Vou encerrar o contato por aqui. Quando quiser conhecer a parceria de lojistas da Indião Store, é só me chamar. Abraço!';
-  if (/reativ/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Entrei em contato um tempo atrás sobre revender a Indião. Queria saber se agora faz sentido para a ' + loja + ' conhecer a marca.';
-  if (/retorno/i.test(e)) return 'Oi, tudo bem? ' + eu + '. Combinamos de falar hoje. Podemos seguir com a conversa sobre a parceria da Indião para a ' + loja + '?';
-  return 'Oi! ' + eu + '.';
+  var e = String(etapa || ''), r = ROT_PADRAO.filter(function (z) { return z[3](e); })[0];
+  if (!r) { var nome = euSou(x.resp); return 'Oi! ' + (nome ? 'Aqui é ' + nome + ', da Indião Store' : 'Aqui é da Indião Store') + '.'; }
+  return preencher(rotTexto(r[0]), x);
 }
 function xGo(x) {
   var et = etapaSugerida(x) || x.proxPasso, c = canal(et);
@@ -1701,7 +1724,7 @@ function iniciar() {
   // v5.19: sem internet (ou sinal que não carrega), abre com a última cópia guardada; a faixa "Sem internet" fica no topo até a rede voltar
   var boot = call('crmReload').then(function (nd) { try { localStorage.setItem('crm_boot_v1', JSON.stringify(nd)); localStorage.setItem('crm_boot_em', new Date().toISOString()); } catch (e) { /* sem espaço */ } OFFLINE = false; faixaOffline(); return nd; })
     .catch(function (e) { var c = null; try { c = JSON.parse(localStorage.getItem('crm_boot_v1') || 'null'); } catch (x) { c = null; } if (c && erroDeRede(e)) { OFFLINE = true; faixaOffline(); return c; } throw e; });
-  Promise.all([boot, carregarRotas().catch(function () { return []; }), carregarMetas().catch(function () { return null; }), carregarTitulos()]).then(function (res) {
+  Promise.all([boot, carregarRotas().catch(function () { return []; }), carregarMetas().catch(function () { return null; }), carregarTitulos(), carregarRoteiros()]).then(function (res) {
     var nd = res[0];
     D = nd; indexLists(); LOGADO = true;
     S.vend = D.admin ? 'Todos' : D.me;
@@ -2421,12 +2444,15 @@ function viewConfig() {
   };
   var at = function (act, tit, sub) { return '<button class="cfg-at" data-act="' + act + '"><span><b>' + tit + '</b><small>' + sub + '</small></span><span class="ch">›</span></button>'; };
   return '<h1>Configurações</h1><div class="date">Só o gestor vê esta aba</div>' +
-    '<div class="cfg-idx">' + [['cfg-equipe', 'Equipe'], ['cfg-metas', 'Metas'], ['cfg-pedidos', 'Pedidos e preços'], ['cfg-integ', 'Integrações'], ['cfg-dados', 'Exportar']].map(function (x) { return '<button type="button" data-ancora="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="cfg-idx">' + [['cfg-equipe', 'Equipe'], ['cfg-metas', 'Metas'], ['cfg-msgs', 'Mensagens'], ['cfg-pedidos', 'Pedidos e preços'], ['cfg-integ', 'Integrações'], ['cfg-dados', 'Exportar']].map(function (x) { return '<button type="button" data-ancora="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
     sec('cfg-equipe', ICON.users, 'Equipe e acessos', 'Quem entra no CRM, com qual e-mail e papel',
       '<div id="cfgEquipe" class="cfg-list">' + (EQUIPE ? equipeHtml() : '<p class="note">Carregando…</p>') + '</div>' +
       '<p class="note">' + PAPEIS.map(function (p) { return '<b>' + p[1] + '</b>: ' + PAPEL_TXT[p[0]]; }).join(' · ') + '.</p>',
       '<button class="btn primary cfg-add" data-act="userNovo">+ Liberar acesso</button>') +
     '<div id="cfg-metas" class="cfg-metas">' + metasEditor() + '</div>' +
+    sec('cfg-msgs', ICON.chat, 'Mensagens dos toques', 'Textos que abrem no WhatsApp dos cards e no playbook',
+      '<p class="note" style="margin-top:0">Use <b>[seu nome]</b>, <b>[nome da loja]</b> e <b>[cidade]</b>: o app troca pelos dados de quem envia e da loja. Toque numa mensagem para editar.</p>' +
+      '<div class="cfg-rots">' + ROT_PADRAO.map(rotEditorHtml).join('') + '</div>') +
     sec('cfg-pedidos', ICON_PED, 'Pedidos e preços', 'App de pedido (força de vendas)',
       '<div class="cfg-ats">' + at('cfgLiberar', 'Pedidos aguardando liberação', 'Desconto, prazo ou título fora da política') +
       at('cfgPrecos', 'Preços de atacado', 'Lista "TABELA ATACADO - FOB" do Tiny, ao vivo') +
@@ -2437,6 +2463,39 @@ function viewConfig() {
     sec('cfg-dados', ICON.chart, 'Exportar dados', 'Planilha (CSV) para abrir no Excel',
       '<div class="cfg-ats three">' + at('expL', 'Leads', 'Todos os leads') + at('expX', 'Prospecção', 'Lojas em prospecção') + at('expPV', 'Pós-venda', 'Clientes') + '</div>');
 }
+function rotEditorHtml(r) {
+  var d = ROT_DB[r[0]], ed = !!(d && d.texto);
+  var quando = ed && d.atualizado_em ? 'editada em ' + new Date(d.atualizado_em).toLocaleDateString('pt-BR') + (d.atualizado_por ? ' por ' + String(d.atualizado_por).split('@')[0] : '') : 'texto padrão';
+  return '<details class="cfg-rot" data-rotbox="' + r[0] + '"><summary><span><b>' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></span>' + (ed ? '<span class="tag">Editada</span>' : '') + '</summary>' +
+    '<textarea class="fld" rows="7" maxlength="2000" data-rot="' + r[0] + '">' + esc(rotTexto(r[0])) + '</textarea>' +
+    '<div class="cfg-rot-pv"><small>Exemplo no card:</small><div class="script" data-rotpv="' + r[0] + '">' + esc(preencher(rotTexto(r[0]), { resp: D.me, loja: 'Selaria Exemplo', cidade: 'Mogi Mirim' })) + '</div></div>' +
+    '<div class="cfg-rot-ft"><small>' + esc(quando) + '</small>' + (ed ? '<button class="btn" data-act="msgPadrao" data-k="' + r[0] + '">Voltar ao padrão</button>' : '') +
+    '<button class="btn primary" data-act="msgSave" data-k="' + r[0] + '">Salvar</button></div></details>';
+}
+async function salvarMsg(k, padrao) {
+  var ta = document.querySelector('[data-rot="' + k + '"]'), box = document.querySelector('[data-rotbox="' + k + '"]');
+  try {
+    if (padrao) {
+      if (!confirm('Voltar esta mensagem para o texto padrão do app?')) return;
+      q(await sb.from('crm_roteiros').delete().eq('chave', k).select('chave'));
+      delete ROT_DB[k];
+    } else {
+      var t = String(ta.value || '').replace(/\r/g, '').trim();
+      if (!t) { toast('A mensagem não pode ficar vazia. Use "Voltar ao padrão".', true); return; }
+      if (t.length > 1500 && !confirm('Mensagem longa (' + t.length + ' caracteres). O WhatsApp pode cortar. Salvar assim mesmo?')) return;
+      var r = q(await sb.from('crm_roteiros').upsert({ chave: k, texto: t, atualizado_em: new Date().toISOString() }).select('chave,texto,atualizado_em,atualizado_por'));
+      ROT_DB[k] = r && r[0] ? r[0] : { chave: k, texto: t, atualizado_em: new Date().toISOString() };
+    }
+    try { localStorage.setItem(LS_ROT, JSON.stringify(ROT_DB)); } catch (e) { /* sem espaço */ }
+    toast(padrao ? 'Mensagem de volta ao padrão ✓' : 'Mensagem salva ✓ A equipe recebe ao abrir ou atualizar o CRM.');
+    var r0 = ROT_PADRAO.filter(function (z) { return z[0] === k; })[0];
+    if (box && r0) { var tmp = document.createElement('div'); tmp.innerHTML = rotEditorHtml(r0); var nb = tmp.firstChild; nb.open = true; box.replaceWith(nb); }
+  } catch (e) { toast(e.message, true); }
+}
+document.addEventListener('input', function (e) {
+  var k = e.target.dataset && e.target.dataset.rot; if (!k) return;
+  var pv = document.querySelector('[data-rotpv="' + k + '"]'); if (pv) pv.textContent = preencher(e.target.value, { resp: D.me, loja: 'Selaria Exemplo', cidade: 'Mogi Mirim' });
+});
 function equipeHtml() {
   if (!EQUIPE.length) return '<p class="note">Ninguém com acesso ainda.</p>';
   var ord = { gestor: 0, vendas: 1, representante: 2, sdr: 3 };
@@ -2933,6 +2992,8 @@ document.addEventListener('click', function (e) {
     case 'prestCSV': prestCSV(); break;
     case 'acessos': S.tab = 'config'; closeSheet(); render(); window.scrollTo(0, 0); break;
     case 'userNovo': abrirUsuario(null); break;
+    case 'msgSave': salvarMsg(d.k, false); break;
+    case 'msgPadrao': salvarMsg(d.k, true); break;
     case 'userEdit': abrirUsuario(d.email); break;
     case 'userUpd': salvarEdicaoUsuario(); break;
     case 'cfgPrecos': irParaPedidos('precos'); break;

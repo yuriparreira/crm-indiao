@@ -594,3 +594,18 @@ p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
 .pf-seg span{flex:1;min-width:0}
 .pf-seg small{color:var(--muted);font-size:12.5px}
 .pf-seg.on{border-color:var(--brown);background:var(--gray-soft)}
+/* v5.39 · mensagens dos toques (Configurações) */
+.cfg-rots{display:grid;gap:8px}
+.cfg-rot{border:1px solid var(--line);border-radius:12px;background:var(--off)}
+.cfg-rot summary{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;list-style:none;min-height:52px}
+.cfg-rot summary::-webkit-details-marker{display:none}
+.cfg-rot summary>span:first-child{flex:1;min-width:0}
+.cfg-rot summary b{display:block;font-size:15px}
+.cfg-rot summary small{display:block;color:var(--muted);font-size:12.5px}
+.cfg-rot[open] summary{border-bottom:1px solid var(--line)}
+.cfg-rot textarea{margin:12px 14px 0;width:calc(100% - 28px);min-height:150px;font-size:15px;line-height:1.4}
+.cfg-rot-pv{margin:10px 14px 0}
+.cfg-rot-pv small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.cfg-rot-ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 14px}
+.cfg-rot-ft small{flex:1;min-width:120px;color:var(--muted);font-size:12px}
+.cfg-rot-ft .btn{min-height:44px;padding:10px 14px}
