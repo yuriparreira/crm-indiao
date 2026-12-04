@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.39';
-var VERSAO = '5.39';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.40';
+var VERSAO = '5.40';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -488,7 +488,7 @@ function etapaSugerida(x) {
 // Quem abre o contato desperta interesse, oferece o catálogo e qualifica; condições comerciais ficam com o closer. Só afirmações verdadeiras.
 var ROT_PADRAO = [
   ['d0', '1º contato · WhatsApp (D0)', 'Primeiro toque, para lojas novas da fila.', function (e) { return /^D0/.test(e); },
-    'Olá, tudo bem? Aqui é [seu nome], da Indião Store, a marca de moda country do Indião, da dupla Us Agroboy.\n\nEstamos escolhendo algumas lojas da região para revender a marca, e a [nome da loja] chamou a nossa atenção: tem o público e o estilo que combinam com a Indião.\n\nTemos camisetas em algodão pima, bonés e acessórios com pronta entrega. Quem revende recebe fotos e conteúdos prontos para as redes sociais e tem atendimento direto com o nosso consultor comercial.\n\nPosso te enviar o catálogo para você conhecer as peças?'],
+    'Olá, tudo bem? Aqui é [seu nome], da Indião Store, a marca de moda country do Indião, da dupla Us Agroboy.\n\nEstamos escolhendo algumas lojas da região para revender a marca, e a [nome da loja] chamou a nossa atenção: tem o público e o estilo que combinam com a Indião.\n\nTemos camisetas em algodão pima, bonés e acessórios com pronta entrega. Quem revende recebe fotos e conteúdos prontos para as redes sociais e tem atendimento direto com o nosso consultor comercial.\n\nPosso te enviar o catálogo para você conhecer as peças? Se preferir, o nosso consultor comercial passa aí na [nome da loja] para mostrar a coleção pessoalmente.'],
   ['d2', 'Lembrete · WhatsApp (D2)', 'Se a loja não respondeu ao 1º contato.', function (e) { return /^D2/.test(e); },
     'Oi! Passando para saber se você viu minha mensagem. Se fizer sentido, te conto rapidinho como funciona a parceria da Indião para lojistas.'],
   ['insta', 'Direct · Instagram (D4)', 'Mensagem no perfil da loja.', function (e) { return /insta/i.test(e); },
