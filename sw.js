@@ -1,10 +1,11 @@
 // CRM Indião · service worker v5.0 (03/12/2026): o app abre sem internet (vendedor em campo).
+// v5.44: fotos do portal dos lojistas revalidam em segundo plano (troca de foto com o mesmo nome aparecia velha para sempre).
 // v5.19: sinal fraco (rede que não responde) cai na cópia em 4 s; fotos dos produtos (Storage do Supabase) guardadas; gerador de PDF guardado na instalação.
 // Código do app: rede primeiro, cópia guardada se não houver sinal. Bibliotecas e fontes: cópia guardada, atualiza em segundo plano.
 // Dados do Supabase não passam por aqui (o app guarda o que precisa no próprio celular).
-var CACHE = 'crm-indiao-v5.43';
+var CACHE = 'crm-indiao-v5.44';
 var FOTOS = 'crm-indiao-fotos';   // não muda com a versão: as fotos sobrevivem às atualizações do app
-var BASE = ['./', './index.html', './style.css?v=5.43', './pedidos.css?v=5.43', './app.js?v=5.43', './pedidos.js?v=5.43', './manifest.json', './icone-180.png', './favicon.ico', './favicon-32.png', './img/tabela/capa-fundo.jpg', './img/tabela/pena.png', './img/tabela/logo-branco.png', './img/tabela/logo-escuro.png'];
+var BASE = ['./', './index.html', './style.css?v=5.44', './pedidos.css?v=5.44', './app.js?v=5.44', './pedidos.js?v=5.44', './manifest.json', './icone-180.png', './favicon.ico', './favicon-32.png', './img/tabela/capa-fundo.jpg', './img/tabela/pena.png', './img/tabela/logo-branco.png', './img/tabela/logo-escuro.png'];
 var LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm',
   'https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.65.0/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.4.1/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/postgrest-js@1.16.1/+esm',
   'https://cdn.jsdelivr.net/npm/@supabase/realtime-js@2.10.2/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/storage-js@2.7.0/+esm', 'https://cdn.jsdelivr.net/npm/@supabase/node-fetch@2.6.15/+esm'];
@@ -29,11 +30,14 @@ self.addEventListener('fetch', function (e) {
     var chave = u.origin + u.pathname.replace('/object/sign/', '/object/');
     e.respondWith(caches.open(FOTOS).then(function (c) {
       return c.match(chave).then(function (hit) {
+        var baixar = function (modo) { return fetch(r.url, { mode: 'cors', credentials: 'omit', cache: modo }).then(function (res) { if (res && res.ok) c.put(chave, res.clone()); return res; }); };
+        // v5.44: foto do portal (GitHub Pages, sem custo de tráfego) usa sempre o mesmo nome (img/produtos/SKU.jpg): mostra a
+        // guardada e confere a nova em segundo plano (pedido condicional, 304 quando não mudou). Foto trocada aparece na abertura seguinte.
+        if (hit && u.hostname === 'lojistas.indiaostore.com.br') { e.waitUntil(baixar('no-cache').catch(function () {})); return hit; }
         // v5.34: arquivo do Storage não muda (foto ou catálogo novo = caminho novo). Com cópia guardada, não baixa de novo
         // (antes atualizava em segundo plano a cada exibição e gastava o limite de tráfego do Supabase).
         if (hit) return hit;
-        return fetch(r.url, { mode: 'cors', credentials: 'omit' }).then(function (res) { if (res && res.ok) c.put(chave, res.clone()); return res; })
-          .catch(function () { return fetch(r); });
+        return baixar('default').catch(function () { return fetch(r); });
       });
     }));
     return;
