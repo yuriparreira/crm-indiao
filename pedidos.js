@@ -989,22 +989,55 @@ function caixaRender(larg) {
   return { wrap: wrap, box: box };
 }
 function abreClone(doc) { var w = doc.getElementById('pdRender'); if (w) { w.style.width = 'auto'; w.style.height = 'auto'; w.style.overflow = 'visible'; } }
+// fins dos blocos que não podem ser cortados (em px do box): cada filho do documento e cada linha da tabela de itens
+function mapaQuebras(box) {
+  var raiz = box.firstElementChild, top0 = box.getBoundingClientRect().top, fins = [], linhas = [], cab = { t: 0, b: 0 }, tabFim = 0;
+  var rel = function (el) { var r = el.getBoundingClientRect(); return { t: r.top - top0, b: r.bottom - top0 }; };
+  Array.prototype.forEach.call(raiz ? raiz.children : [], function (el) {
+    if (el.tagName === 'TABLE' && el.rows.length) {
+      cab = rel(el.rows[0]); fins.push(cab.b);
+      for (var i = 1; i < el.rows.length; i++) { var b = rel(el.rows[i]).b; fins.push(b); linhas.push(b); }
+      tabFim = rel(el).b; fins.push(tabFim);
+    } else fins.push(rel(el).b);
+  });
+  return { largura: box.getBoundingClientRect().width || 720, fins: fins.sort(function (a, b) { return a - b; }), linhas: linhas, cab: cab, tabFim: tabFim };
+}
 async function gerarPdf(p) {
   await carregarH2P();
   var r = caixaRender(720), box = r.box;
   box.innerHTML = htmlPdf(p);
   try {
     await fotosLocais(box);
+    // v5.46 (Yuri, 09/12): a página quebra entre blocos (nunca no meio de uma linha de item); da 2ª página em diante repete o
+    // cabeçalho da tabela; o total não fica sozinho no topo de uma página; rodapé "FV-xxxx · página n de N".
+    var mapa = mapaQuebras(box);
     var cv = await window.html2canvas(box, { scale: ESCALA_PDF, useCORS: true, backgroundColor: '#ffffff', x: 0, y: 0, scrollX: 0, scrollY: 0, width: 720, windowWidth: 720, onclone: abreClone });
     var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    var larg = 190, alt = 277, pxPorMm = cv.width / larg, fatia = Math.floor(alt * pxPorMm), y = 0, pg = 0;
-    while (y < cv.height) {
-      var h = Math.min(fatia, cv.height - y), c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = h;
-      c2.getContext('2d').drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
-      if (pg++) pdf.addPage();
-      pdf.addImage(c2.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, larg, h / pxPorMm);
-      y += h;
+    var larg = 190, alt = 272, pxPorMm = cv.width / larg, fatia = Math.floor(alt * pxPorMm), esc = cv.width / mapa.largura;
+    var px = function (v) { return Math.round(v * esc); };
+    var ys = mapa.fins.map(px), cabT = px(mapa.cab.t), cabB = px(mapa.cab.b), cabH = cabB - cabT, tabFim = px(mapa.tabFim), linhas = mapa.linhas.map(px), H = cv.height;
+    var pags = [], y = 0;
+    while (y < H - 2) {
+      var comCab = mapa.cab.b > 0 && y >= cabB && y < tabFim - 2, disp = fatia - (comCab ? cabH : 0), lim = y + disp;
+      if (lim >= H) { pags.push({ y: y, fim: H, cab: comCab }); break; }
+      var cand = ys.filter(function (v) { return v > y + 2 && v <= lim; });
+      var fim = cand.length ? cand[cand.length - 1] : lim;   // bloco maior que a página: aí sim fatia
+      // o total não vai sozinho para a página seguinte: se o corte cai no fim da tabela, a última linha de item desce junto
+      if (linhas.length > 1 && Math.abs(fim - tabFim) <= 2 && H - fim > 2) {
+        var ant = linhas.filter(function (v) { return v < fim - 2 && v > y + 2; });   // fica pelo menos uma linha nesta página
+        if (ant.length) fim = ant[ant.length - 1];
+      }
+      pags.push({ y: y, fim: fim, cab: comCab }); y = fim;
     }
+    pags.forEach(function (pg, i) {
+      var h = pg.fim - pg.y, hc = pg.cab ? cabH : 0, c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = h + hc;
+      var g = c2.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c2.width, c2.height);
+      if (hc) g.drawImage(cv, 0, cabT, cv.width, cabH, 0, 0, cv.width, cabH);
+      g.drawImage(cv, 0, pg.y, cv.width, h, 0, hc, cv.width, h);
+      if (i) pdf.addPage();
+      pdf.addImage(c2.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, larg, (h + hc) / pxPorMm);
+      if (pags.length > 1) { pdf.setFontSize(7); pdf.setTextColor(120, 110, 105); pdf.text(cod(p) + ' · página ' + (i + 1) + ' de ' + pags.length, 200, 290, { align: 'right' }); }
+    });
     return pdf.output('blob');
   } finally { r.wrap.remove(); }
 }
