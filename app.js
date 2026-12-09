@@ -4,7 +4,7 @@
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.46';
-var VERSAO = '5.46';
+var VERSAO = '5.47';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -412,9 +412,72 @@ function viewPainel() {
     (outros > 0.5 ? '<p class="hint" style="margin:10px 0 0">' + money(outros) + ' da receita dos clientes foi vendida por outras pessoas ou está sem vendedor no Tiny.</p>' : '') + '</section>' +
     '</div>';
   out += '<div class="pn" style="margin-top:16px"><section class="pc full" id="convVis"><div class="lbl">Visitas de campo · 1º pedido em até 60 dias</div><p class="hint">Carregando…</p></section></div>';
+  // v5.47 (etapa 3b do PDV, Yuri 09/12): vendas dos shows e comissão do Lucas e do Ian, lidas do Supabase (pdv_painel, só gestor)
+  out += '<div class="pn" style="margin-top:16px"><section class="pc full" id="pdvShows"><div class="lbl">Shows e eventos (PDV)</div><p class="hint">Carregando…</p></section></div>';
   setTimeout(carregarConvVis, 0);
+  setTimeout(carregarPdvShows, 0);
   return out;
 }
+
+/* ---------- shows (PDV) ---------- */
+var PDV_P = { mes: null, dados: null };
+function pdvMeses() {
+  var d = new Date(dU(D.today) + 12 * 36e5), r = [];
+  for (var i = 0; i < 4; i++) { var x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)); r.push(x.toISOString().slice(0, 7)); }
+  return r;
+}
+function pdvNomeMes(m) { if (m === 'tudo') return 'Tudo'; var p = m.split('-'); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(p[1]) - 1] + '/' + p[0].slice(2); }
+async function carregarPdvShows() {
+  var el = document.getElementById('pdvShows'); if (!el) return;
+  if (!PDV_P.mes) PDV_P.mes = D.today.slice(0, 7);
+  var m = PDV_P.mes, de = null, ate = null;
+  if (m !== 'tudo') { de = m + '-01'; var p = m.split('-'); ate = new Date(Date.UTC(Number(p[0]), Number(p[1]), 0)).toISOString().slice(0, 10); }
+  try {
+    PDV_P.dados = q(await sb.rpc('pdv_painel', { p_de: de, p_ate: ate })) || { shows: [], comissao: [] };
+    el.innerHTML = pdvShowsHtml(PDV_P.dados);
+  } catch (e) { el.innerHTML = '<div class="lbl">Shows e eventos (PDV)</div><p class="hint">Não consegui carregar as vendas dos shows (' + esc(e.message || '') + ').</p>'; }
+}
+function pdvShowsHtml(d) {
+  var S2 = d.shows || [], C = d.comissao || [];
+  var chips = pdvMeses().concat(['tudo']).map(function (m) { return '<button class="chip' + (PDV_P.mes === m ? ' on' : '') + '" data-pdvmes="' + m + '">' + pdvNomeMes(m) + '</button>'; }).join(' ');
+  var comVenda = S2.filter(function (s) { return Number(s.vendas) > 0; });
+  var tot = soma(S2, function (s) { return Number(s.total); }), nv = soma(S2, function (s) { return Number(s.vendas); });
+  var pecas = soma(S2, function (s) { return Number(s.pecas); }), desc = soma(S2, function (s) { return Number(s.desconto); }), bon = soma(S2, function (s) { return Number(s.bonificacoes); });
+  var kpi = function (v, t, i) { return '<div class="kpi"><b>' + v + '</b><span>' + t + '</span>' + (i ? '<i>' + i + '</i>' : '') + '</div>'; };
+  var FP = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro', outro: 'Outro' };
+  var h = '<div class="lbl">Shows e eventos (PDV)</div><div style="margin:6px 0 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + chips +
+    '<button class="chip" data-pdvcsv="1" style="margin-left:auto">Exportar CSV</button></div>';
+  if (!S2.length) return h + '<p class="hint">Nenhum show neste período.</p>';
+  h += '<div class="kpis" style="margin:0 0 14px">' + kpi(nf(comVenda.length), 'Shows com venda', S2.length > comVenda.length ? (S2.length - comVenda.length) + ' sem venda registrada' : '') +
+    kpi(money(tot), 'Venda líquida', nf(nv) + ' vendas · ' + nf(pecas) + ' peças') + kpi(nv ? money(tot / nv) : '—', 'Ticket médio', comVenda.length ? money(tot / comVenda.length) + ' por show' : '') +
+    kpi(money(desc), 'Descontos', nf(bon) + ' peças bonificadas') + '</div>';
+  h += '<div class="tw"><table class="pt left"><thead><tr><th>Comissão</th><th>%</th><th>Shows</th><th>Base (venda líquida)</th><th>A pagar</th></tr></thead><tbody>' +
+    C.map(function (c) { return '<tr><td>' + esc(c.crm) + '</td><td>' + nf(c.pct) + '%</td><td>' + nf(c.shows) + '</td><td>' + moneyC(Number(c.base)) + '</td><td><b>' + moneyC(Number(c.valor)) + '</b></td></tr>'; }).join('') +
+    '</tbody></table></div><p class="hint" style="margin:6px 0 14px">' + esc(d.regra || '') + ' O Financeiro confere no fechamento do mês.</p>';
+  h += '<div class="tw"><table class="pt left"><thead><tr><th>Show</th><th>Tipo</th><th>Vendas</th><th>Peças</th><th>Desconto</th><th>Total</th><th>Ticket</th><th>Pagamentos</th><th>Trabalharam</th><th>Vendedores</th></tr></thead><tbody>' +
+    S2.map(function (s) {
+      var pg = Object.keys(s.pagamentos || {}).map(function (k) { return (FP[k] || k) + ' ' + money(Number(s.pagamentos[k])); }).join('<br>');
+      var vd = (s.vendedores || []).map(function (v) { return esc(v.nome) + ' ' + money(Number(v.total)); }).join('<br>');
+      return '<tr><td>' + dataBR(s.data) + ' · ' + esc(s.cidade || '') + (s.uf ? '/' + esc(s.uf) : '') + '</td><td>' + esc(s.tipo || '—') + '</td><td>' + nf(s.vendas) + '</td><td>' + nf(s.pecas) + '</td><td>' +
+        money(Number(s.desconto)) + '</td><td><b>' + money(Number(s.total)) + '</b></td><td>' + (Number(s.vendas) ? money(Number(s.ticket)) : '—') + '</td><td>' + (pg || '—') + '</td><td>' +
+        esc((s.trabalharam || []).join(', ') || '—') + '</td><td>' + (vd || '—') + '</td></tr>';
+    }).join('') +
+    '<tr class="tot"><td>Total</td><td></td><td>' + nf(nv) + '</td><td>' + nf(pecas) + '</td><td>' + money(desc) + '</td><td>' + money(tot) + '</td><td>' + (nv ? money(tot / nv) : '—') + '</td><td></td><td></td><td></td></tr>' +
+    '</tbody></table></div><p class="hint" style="margin:8px 0 0">Sem as vendas canceladas. Show = data + cidade (junta os caixas do mesmo show). Tipo do evento vazio = lote anterior ao campo.</p>';
+  return h;
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-pdvmes],[data-pdvcsv]'); if (!b) return;
+  if (b.dataset.pdvmes) { PDV_P.mes = b.dataset.pdvmes; carregarPdvShows(); return; }
+  var d = PDV_P.dados || {}, linhas = (d.shows || []).map(function (s) {
+    return { data: s.data, cidade: s.cidade, uf: s.uf, tipo: s.tipo || '', pedidos_tiny: s.pedidos || '', vendas: Number(s.vendas), pecas: Number(s.pecas), bruto: Number(s.bruto), desconto: Number(s.desconto),
+      total: Number(s.total), bonificacoes: Number(s.bonificacoes), equipe_lote: s.equipe || '', trabalharam: (s.trabalharam || []).join(', '),
+      pix: Number((s.pagamentos || {}).pix || 0), debito: Number((s.pagamentos || {}).debito || 0), credito: Number((s.pagamentos || {}).credito || 0),
+      dinheiro: Number((s.pagamentos || {}).dinheiro || 0), outro: Number((s.pagamentos || {}).outro || 0) };
+  });
+  var cab = 'Comissão (' + pdvNomeMes(PDV_P.mes) + '): ' + (d.comissao || []).map(function (c) { return c.crm + ' ' + c.pct + '% sobre ' + c.base + ' = ' + c.valor; }).join(' | ');
+  baixarCSV('shows-pdv-' + PDV_P.mes + '.csv', linhas, cab);
+});
 
 /* ---------- filtros ---------- */
 function mesmoNome(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
