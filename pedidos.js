@@ -574,7 +574,7 @@ function aplicarGrade(cor) {
 // v5.3: forma = forma de recebimento habilitada no Tiny; prazo só nas formas a prazo (Boleto)
 // v5.31: supervisor e gestor sem restrição comercial no pagamento (todas as formas do Tiny, qualquer prazo); desconto, mínimo e estoque seguem
 function pagLivre() { return gestor() || !!P.sup; }
-function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return pagLivre() || rep() || (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
+function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return pagLivre() || (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
 function soAVista() { if (pagLivre()) return false; var L = P.loja, c = L.condicoes || {}; return !!(c.bloqueado || (L.novo && !c.prazo_1o_pedido) || (L.titulos && Number(L.titulos.vencido) > 0)); }
 function prazosLoja() { var c = P.loja.condicoes || {}; return (c.condicoes && c.condicoes.length ? c.condicoes : P.cat.cfg.prazos) || []; }
 function aPrazo(forma) { return (P.cat.cfg.formas_prazo || ['Boleto']).indexOf(forma) >= 0; }

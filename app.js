@@ -1399,6 +1399,7 @@ function nav() {
   bn.style.gridTemplateColumns = rp ? '1fr 64px 1fr' : baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';
   bn.classList.remove('six');
   var nd = document.getElementById('newd'); if (nd) { nd.textContent = S.tab === 'prosp' || sdr ? '+ Nova loja' : '+ Novo lead'; nd.style.display = rp ? 'none' : ''; }
+  var lupa = document.querySelector('#top [data-act="busca"]'); if (lupa) lupa.style.display = rp ? 'none' : '';   // busca geral (leads e prospecção) fora do representante
   // v5.9: no celular o "+" do meio abre um pedido novo (quem tira pedido); Novo lead fica em Mais
   if (rp) bn.innerHTML = bt(baixo[0]) + '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' + bt(baixo[1]);
   else bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + (ped ? '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' : '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>') + baixo.slice(2).map(bt).join('');
