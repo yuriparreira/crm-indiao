@@ -800,10 +800,13 @@ async function enviarFila() {
   if ((ok || okL || jaFoi) && P.tela === 'lista') { P.lista = null; telaLista(); }   // a lista já aberta mostra o que acabou de subir
   if (recusados.length) CTX.toast(recusados.length + ' pedido(s) recusado(s): ' + recusados[0] + '. Abra Pedidos para corrigir ou descartar.', true);
 }
+// v5.43 (Yuri, 09/12): enquanto não for liberado, o PDF e a mensagem saem "sujeito à aprovação" (todos os perfis)
+function sujeitoAprov(p) { return !!p && (p.status === 'aguardando_liberacao' || p.status === 'rascunho' || !!p.pendente || (p.status === 'orcamento' && !!(p.motivos && p.motivos.length))); }
 function textoWhats(p) {
   return 'Olá! Aqui é da Indião Store. Segue o ' + (p.status === 'orcamento' ? 'orçamento ' : 'pedido ') + (p.pendente ? '' : cod(p) + ' ') + 'da ' + p.loja + ': ' + p.pecas + ' peças, total ' + brl(p.total) +
     '. Pagamento: ' + (p.pagamento || '—') + '. Entrega: ' + (p.entrega === 'FOB' ? 'FOB (frete por conta da loja)' : 'entrega Indião') +
-    '. Válido até ' + br(p.validade) + (p.status === 'orcamento' ? '. Para fechar o pedido, é só responder OK.' : '. Para confirmar, é só responder OK.');
+    '. Válido até ' + br(p.validade) + (p.status === 'orcamento' ? '. Para fechar o pedido, é só responder OK.' : '. Para confirmar, é só responder OK.') +
+    (sujeitoAprov(p) ? ' Atenção: ' + (p.status === 'orcamento' ? 'as condições deste orçamento estão sujeitas' : 'este pedido está sujeito') + ' à aprovação da Indião Store; avisamos assim que for aprovado.' : '');
 }
 function telaFim(p) {
   P.tela = 'fim';
@@ -898,11 +901,13 @@ function htmlPdf(p) {
   var th = 'background:#261915;color:#F8F4F3;padding:2mm 1.5mm;font-weight:700;font-size:8.5pt;text-align:left';
   return '<div style="width:190mm;font-family:Familjen Grotesk,Arial,sans-serif;font-size:9pt;color:#261915">' +
     '<div style="background:#261915;color:#F8F4F3;padding:6mm 8mm;display:flex;justify-content:space-between;align-items:flex-end"><div style="font-family:Jockey One,Arial;font-size:22pt;letter-spacing:1px">INDIÃO<span style="font-size:9pt;margin-left:2mm">STORE</span></div>' +
-    '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">' + (p.status === 'orcamento' ? 'ORÇAMENTO DE ATACADO' : 'PEDIDO DE ATACADO') + '</div><div>' + esc(cod(p)) + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div></div></div>' +
+    '<div style="text-align:right"><div style="font-family:Jockey One,Arial;font-size:16pt">' + (p.status === 'orcamento' ? 'ORÇAMENTO DE ATACADO' : 'PEDIDO DE ATACADO') + '</div><div>' + esc(cod(p)) + ' · ' + br(p.criado_em) + ' · válido até ' + br(p.validade) + '</div>' +
+      (sujeitoAprov(p) ? '<div style="display:inline-block;margin-top:2mm;background:#BD5535;color:#FFFFFF;font-weight:700;font-size:10pt;letter-spacing:.6px;padding:1.2mm 3.5mm;border-radius:1.2mm">SUJEITO À APROVAÇÃO</div>' : '') + '</div></div>' +
     '<div style="height:2mm;background:#BD5535"></div>' +
     '<div style="display:flex;gap:4mm;margin:4mm 0"><div style="flex:1.2;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">LOJISTA</div><b>' + esc(p.loja) + '</b><br>' + (p.razao_social && p.razao_social.toLowerCase() !== String(p.loja || '').toLowerCase() ? esc(p.razao_social) + '<br>' : '') + (p.cnpj ? (String(p.cnpj).replace(/\D/g, '').length === 11 ? 'CPF ' : 'CNPJ ') + esc(p.cnpj) + '<br>' : '') + esc([p.cidade, p.uf].filter(Boolean).join(' · ')) + '</div>' +
     '<div style="flex:1;background:#F8F4F3;border-radius:2mm;padding:3mm 4mm"><div style="color:#BD5535;font-weight:700">CONDIÇÕES</div>Pagamento: <b>' + esc(p.pagamento || '—') + '</b><br>Entrega: ' + (p.entrega === 'FOB' ? 'FOB · por conta do lojista' : 'Entrega Indião') + '<br>Vendedor: ' + esc(p.vendedor) +
-      '<br>Chave Pix (CNPJ): <b>' + esc(chavePix()) + '</b> · Indião Store Ltda</div></div>' +
+      '<br>Chave Pix (CNPJ): <b>' + esc(chavePix()) + '</b> · Indião Store Ltda' +
+      (sujeitoAprov(p) ? '<br><b style="color:#BD5535">Condições sujeitas à aprovação da Indião Store</b>' : '') + '</div></div>' +
     '<table style="width:100%;border-collapse:collapse"><tr><th style="' + th + '"></th><th style="' + th + '">Produto</th>' + tams.map(function (t) { return '<th style="' + th + ';text-align:center">' + t + '</th>'; }).join('') + '<th style="' + th + ';text-align:right">Pç</th><th style="' + th + ';text-align:right">Preço</th><th style="' + th + ';text-align:right">Subtotal</th></tr>' + linhas + '</table>' +
     '<div style="display:flex;justify-content:space-between;gap:6mm;margin-top:4mm"><div style="flex:1;color:#6b5a54;font-size:8pt">' + (p.pendente ? '<b>Emitido sem internet:</b> o número do pedido sai quando o vendedor sincronizar.<br>' : '') + (p.obs ? '<b>Observação:</b> ' + esc(p.obs) + '<br>' : '') + 'Grade sugerida: 1P · 2M · 2G · 1GG · 1G1 (7 peças).</div>' +
     '<div style="width:65mm"><div style="display:flex;justify-content:space-between">Peças<b>' + p.pecas + '</b></div><div style="display:flex;justify-content:space-between">Subtotal<b>' + brl(p.subtotal) + '</b></div>' +
