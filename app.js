@@ -412,7 +412,7 @@ function viewPainel() {
     (outros > 0.5 ? '<p class="hint" style="margin:10px 0 0">' + money(outros) + ' da receita dos clientes foi vendida por outras pessoas ou está sem vendedor no Tiny.</p>' : '') + '</section>' +
     '</div>';
   out += '<div class="pn" style="margin-top:16px"><section class="pc full" id="convVis"><div class="lbl">Visitas de campo · 1º pedido em até 60 dias</div><p class="hint">Carregando…</p></section></div>';
-  // v5.47 (etapa 3b do PDV, Yuri 09/12): vendas dos shows e comissão do Lucas e do Ian, lidas do Supabase (pdv_painel, só gestor)
+  // v5.47 (etapa 3b do PDV, Yuri 09/12): vendas dos shows e comissão do Lucas e do Ian (só sobre as próprias vendas), lidas do Supabase (pdv_painel, só gestor)
   out += '<div class="pn" style="margin-top:16px"><section class="pc full" id="pdvShows"><div class="lbl">Shows e eventos (PDV)</div><p class="hint">Carregando…</p></section></div>';
   setTimeout(carregarConvVis, 0);
   setTimeout(carregarPdvShows, 0);
@@ -451,18 +451,17 @@ function pdvShowsHtml(d) {
   h += '<div class="kpis" style="margin:0 0 14px">' + kpi(nf(comVenda.length), 'Shows com venda', S2.length > comVenda.length ? (S2.length - comVenda.length) + ' sem venda registrada' : '') +
     kpi(money(tot), 'Venda líquida', nf(nv) + ' vendas · ' + nf(pecas) + ' peças') + kpi(nv ? money(tot / nv) : '—', 'Ticket médio', comVenda.length ? money(tot / comVenda.length) + ' por show' : '') +
     kpi(money(desc), 'Descontos', nf(bon) + ' peças bonificadas') + '</div>';
-  h += '<div class="tw"><table class="pt left"><thead><tr><th>Comissão</th><th>%</th><th>Shows</th><th>Base (venda líquida)</th><th>A pagar</th></tr></thead><tbody>' +
-    C.map(function (c) { return '<tr><td>' + esc(c.crm) + '</td><td>' + nf(c.pct) + '%</td><td>' + nf(c.shows) + '</td><td>' + moneyC(Number(c.base)) + '</td><td><b>' + moneyC(Number(c.valor)) + '</b></td></tr>'; }).join('') +
+  h += '<div class="tw"><table class="pt left"><thead><tr><th>Comissão</th><th>%</th><th>Shows</th><th>Vendas</th><th>Base (vendas dele)</th><th>A pagar</th></tr></thead><tbody>' +
+    C.map(function (c) { return '<tr><td>' + esc(c.crm) + '</td><td>' + nf(c.pct) + '%</td><td>' + nf(c.shows) + '</td><td>' + nf(c.vendas) + '</td><td>' + moneyC(Number(c.base)) + '</td><td><b>' + moneyC(Number(c.valor)) + '</b></td></tr>'; }).join('') +
     '</tbody></table></div><p class="hint" style="margin:6px 0 14px">' + esc(d.regra || '') + ' O Financeiro confere no fechamento do mês.</p>';
-  h += '<div class="tw"><table class="pt left"><thead><tr><th>Show</th><th>Tipo</th><th>Vendas</th><th>Peças</th><th>Desconto</th><th>Total</th><th>Ticket</th><th>Pagamentos</th><th>Trabalharam</th><th>Vendedores</th></tr></thead><tbody>' +
+  h += '<div class="tw"><table class="pt left"><thead><tr><th>Show</th><th>Tipo</th><th>Vendas</th><th>Peças</th><th>Desconto</th><th>Total</th><th>Ticket</th><th>Pagamentos</th><th>Vendedores</th></tr></thead><tbody>' +
     S2.map(function (s) {
       var pg = Object.keys(s.pagamentos || {}).map(function (k) { return (FP[k] || k) + ' ' + money(Number(s.pagamentos[k])); }).join('<br>');
       var vd = (s.vendedores || []).map(function (v) { return esc(v.nome) + ' ' + money(Number(v.total)); }).join('<br>');
       return '<tr><td>' + dataBR(s.data) + ' · ' + esc(s.cidade || '') + (s.uf ? '/' + esc(s.uf) : '') + '</td><td>' + esc(s.tipo || '—') + '</td><td>' + nf(s.vendas) + '</td><td>' + nf(s.pecas) + '</td><td>' +
-        money(Number(s.desconto)) + '</td><td><b>' + money(Number(s.total)) + '</b></td><td>' + (Number(s.vendas) ? money(Number(s.ticket)) : '—') + '</td><td>' + (pg || '—') + '</td><td>' +
-        esc((s.trabalharam || []).join(', ') || '—') + '</td><td>' + (vd || '—') + '</td></tr>';
+        money(Number(s.desconto)) + '</td><td><b>' + money(Number(s.total)) + '</b></td><td>' + (Number(s.vendas) ? money(Number(s.ticket)) : '—') + '</td><td>' + (pg || '—') + '</td><td>' + (vd || '—') + '</td></tr>';
     }).join('') +
-    '<tr class="tot"><td>Total</td><td></td><td>' + nf(nv) + '</td><td>' + nf(pecas) + '</td><td>' + money(desc) + '</td><td>' + money(tot) + '</td><td>' + (nv ? money(tot / nv) : '—') + '</td><td></td><td></td><td></td></tr>' +
+    '<tr class="tot"><td>Total</td><td></td><td>' + nf(nv) + '</td><td>' + nf(pecas) + '</td><td>' + money(desc) + '</td><td>' + money(tot) + '</td><td>' + (nv ? money(tot / nv) : '—') + '</td><td></td><td></td></tr>' +
     '</tbody></table></div><p class="hint" style="margin:8px 0 0">Sem as vendas canceladas. Show = data + cidade (junta os caixas do mesmo show). Tipo do evento vazio = lote anterior ao campo.</p>';
   return h;
 }
@@ -471,11 +470,11 @@ document.addEventListener('click', function (e) {
   if (b.dataset.pdvmes) { PDV_P.mes = b.dataset.pdvmes; carregarPdvShows(); return; }
   var d = PDV_P.dados || {}, linhas = (d.shows || []).map(function (s) {
     return { data: s.data, cidade: s.cidade, uf: s.uf, tipo: s.tipo || '', pedidos_tiny: s.pedidos || '', vendas: Number(s.vendas), pecas: Number(s.pecas), bruto: Number(s.bruto), desconto: Number(s.desconto),
-      total: Number(s.total), bonificacoes: Number(s.bonificacoes), equipe_lote: s.equipe || '', trabalharam: (s.trabalharam || []).join(', '),
+      total: Number(s.total), bonificacoes: Number(s.bonificacoes), equipe_lote: s.equipe || '',
       pix: Number((s.pagamentos || {}).pix || 0), debito: Number((s.pagamentos || {}).debito || 0), credito: Number((s.pagamentos || {}).credito || 0),
       dinheiro: Number((s.pagamentos || {}).dinheiro || 0), outro: Number((s.pagamentos || {}).outro || 0) };
   });
-  var cab = 'Comissão (' + pdvNomeMes(PDV_P.mes) + '): ' + (d.comissao || []).map(function (c) { return c.crm + ' ' + c.pct + '% sobre ' + c.base + ' = ' + c.valor; }).join(' | ');
+  var cab = 'Comissão (' + pdvNomeMes(PDV_P.mes) + '): ' + (d.comissao || []).map(function (c) { return c.crm + ' ' + c.pct + '% sobre ' + c.vendas + ' vendas dele = ' + c.base + ' = ' + c.valor; }).join(' | ');
   baixarCSV('shows-pdv-' + PDV_P.mes + '.csv', linhas, cab);
 });
 
