@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.44';
-var VERSAO = '5.44';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.45';
+var VERSAO = '5.45';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1384,7 +1384,7 @@ function nav() {
   // v5.4: no computador o menu é uma faixa lateral com ícone e nome (como o Mercos); no celular continua embaixo
   // v5.9: faixa lateral com as ações no topo (Novo pedido / Novo lead), as abas e, embaixo, quem está logado, Atualizar e Sair
   var ped = podePedidos(D.papel) && !sdr, nomeLead = S.tab === 'prosp' || sdr ? 'Nova loja' : 'Novo lead';
-  var PAPEL = { gestor: 'Gestor', vendas: 'Vendas', sdr: 'Pré-vendas', representante: 'Representante' };
+  var PAPEL = { gestor: 'Gestor', vendas: 'Vendas', sdr: 'Pré-vendas', representante: 'Representante', shows: 'Só PDV' };
   document.getElementById('tabsD').innerHTML =
     '<div class="sd-acts">' + (ped ? '<button class="sd-new" data-act="newPed">' + ICON_PLUS + 'Novo pedido</button>' : '') +
       (rp ? '' : '<button class="sd-new' + (ped ? ' sec' : '') + '" data-act="new">' + ICON_PLUS + nomeLead + '</button>') + '</div>' +
@@ -2435,8 +2435,8 @@ function prestCSV() {
 /* ---------- acessos ao CRM (gestor) ---------- */
 /* ---------- v5.36 · aba Configurações (gestor): equipe e acessos, metas, pedidos e preços, integrações, exportações ---------- */
 var ICON_CFG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-var PAPEIS = [['gestor', 'Gestor'], ['vendas', 'Vendas'], ['representante', 'Representante'], ['sdr', 'Pré-vendas (SDR)']];
-var PAPEL_TXT = { gestor: 'vê e edita tudo, inclusive esta tela', vendas: 'leads, clientes e pedidos dele; supervisor vê os de todos', representante: 'pedidos e clientes da carteira dele', sdr: 'prospecção e leads dele' };
+var PAPEIS = [['gestor', 'Gestor'], ['vendas', 'Vendas'], ['representante', 'Representante'], ['sdr', 'Pré-vendas (SDR)'], ['shows', 'Só PDV (shows)']];
+var PAPEL_TXT = { gestor: 'vê e edita tudo, inclusive esta tela', vendas: 'leads, clientes e pedidos dele; supervisor vê os de todos', representante: 'pedidos e clientes da carteira dele', sdr: 'prospecção e leads dele', shows: 'só o PDV Shows (sem acesso ao CRM)' };
 var EQUIPE = null;
 function erroPerfil(m) {
   if (/perfis_papel_check/.test(m || '')) return 'O papel Representante ainda não foi liberado no banco (aguarda o aprovo do Yuri). Use Vendas por enquanto.';
@@ -2504,7 +2504,7 @@ document.addEventListener('input', function (e) {
 });
 function equipeHtml() {
   if (!EQUIPE.length) return '<p class="note">Ninguém com acesso ainda.</p>';
-  var ord = { gestor: 0, vendas: 1, representante: 2, sdr: 3 };
+  var ord = { gestor: 0, vendas: 1, representante: 2, sdr: 3, shows: 4 };
   return EQUIPE.slice().sort(function (a, b) { return (b.ativo - a.ativo) || (ord[a.papel] - ord[b.papel]) || String(a.nome).localeCompare(String(b.nome)); }).map(function (p) {
     var vend = ['vendas', 'representante'].indexOf(p.papel) >= 0;
     var tags = (p.supervisor && vend ? '<span class="tag">Supervisor</span>' : '') + (!p.ativo ? '<span class="tag off">Sem acesso</span>' : '');
