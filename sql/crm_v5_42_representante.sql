@@ -176,3 +176,10 @@ begin
   execute novo;
 end $$;
 
+
+-- v5.42c (09/12/2026, aplicada como crm_v5_42c_representante_produtos): o representante lê os produtos à venda
+-- e as fotos deles (o app de pedido monta a lista por portal_produtos). Não mexe na portal_papel().
+create policy produtos_ler_rep on public.portal_produtos for select to authenticated
+  using ((select public.eh_rep()) and ativo and vender);
+create policy crm_produtos_obj_ler_rep on storage.objects for select to authenticated
+  using (bucket_id = 'portal' and (name like 'produtos/%' or name like 'mini/produtos/%') and (select public.eh_rep()));
