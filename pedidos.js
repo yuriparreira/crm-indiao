@@ -52,6 +52,8 @@ function precoBase(base) {
   return { preco: ma, min: mi, txt: mi === ma ? brl(ma) : brl(mi) + ' a ' + brl(ma) };
 }
 function gestor() { return papel() === 'gestor'; }
+// v5.42: representante externo (Yuri, 09/12/2026): só a carteira dele; pedido fora da política sai e vai para a liberação do gestor
+function rep() { return papel() === 'representante'; }
 // v5.22: supervisor (perfis.supervisor, hoje o Pedro) vê as vendas de todos, como o gestor; o banco é quem garante
 function veTodas() { return gestor() || !!P.sup; }
 // v5.23: gestor e supervisor escolhem em nome de quem sai o pedido (supervisor: ele ou um representante; o banco confere)
@@ -572,7 +574,7 @@ function aplicarGrade(cor) {
 // v5.3: forma = forma de recebimento habilitada no Tiny; prazo só nas formas a prazo (Boleto)
 // v5.31: supervisor e gestor sem restrição comercial no pagamento (todas as formas do Tiny, qualquer prazo); desconto, mínimo e estoque seguem
 function pagLivre() { return gestor() || !!P.sup; }
-function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return pagLivre() || (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
+function formasApp() { var cfg = P.cat.cfg; return (cfg.formas_tiny || ['Pix', 'Boleto', 'Cartão de crédito', 'Depósito']).filter(function (f) { return pagLivre() || rep() || (cfg.formas_ocultas || []).indexOf(f) < 0; }); }
 function soAVista() { if (pagLivre()) return false; var L = P.loja, c = L.condicoes || {}; return !!(c.bloqueado || (L.novo && !c.prazo_1o_pedido) || (L.titulos && Number(L.titulos.vencido) > 0)); }
 function prazosLoja() { var c = P.loja.condicoes || {}; return (c.condicoes && c.condicoes.length ? c.condicoes : P.cat.cfg.prazos) || []; }
 function aPrazo(forma) { return (P.cat.cfg.formas_prazo || ['Boleto']).indexOf(forma) >= 0; }
@@ -598,9 +600,9 @@ function telaRevisar() {
       '<div class="q">' + ls.map(function (x) { return esc(x.tamanho) + ' ×' + ped.itens[x.sku]; }).join(' · ') + ' = ' + n + ' pç a ' + brl(n ? vt / n : 0) + '</div>' +
       '<button data-pdp="' + esc(base) + '">Editar</button></div>';
   });
-  var teto = tetoDesc(), formas = formasApp(), sv = soAVista();
+  var teto = tetoDesc(), formas = formasApp(), sv = soAVista(), trava = sv && !rep();
   if (ped.forma && formas.indexOf(ped.forma) < 0) ped.forma = '';
-  if (!aPrazo(ped.forma) || sv) ped.prazo = '';
+  if (!aPrazo(ped.forma) || trava) ped.prazo = '';
   if (escolheVend()) {
     var vs = P.vendedores || [];
     if ((!gestor() || !vs.length) && !ped.vendedor) ped.vendedor = D().me;
@@ -611,16 +613,18 @@ function telaRevisar() {
   if (aPrazo(ped.forma)) {
     var lista = prazosLoja(), livre = ped.prazoLivre || (ped.prazo && lista.indexOf(ped.prazo) < 0);
     h += '<div class="pd-lbl">Prazo</div><div class="pd-chips"><button class="pd-chip' + (!ped.prazo && !livre ? ' on' : '') + '" data-pdpz="">À vista</button>' +
-      lista.map(function (z) { return '<button class="pd-chip' + (!livre && ped.prazo === z ? ' on' : '') + '" data-pdpz="' + esc(z) + '"' + (sv ? ' disabled' : '') + '>' + esc(z) + ' dias</button>'; }).join('') +
-      '<button class="pd-chip' + (livre ? ' on' : '') + '" data-pdpz="__outro"' + (sv ? ' disabled' : '') + '>Outro</button></div>';
-    if (livre && !sv) {
+      lista.map(function (z) { return '<button class="pd-chip' + (!livre && ped.prazo === z ? ' on' : '') + '" data-pdpz="' + esc(z) + '"' + (trava ? ' disabled' : '') + '>' + esc(z) + ' dias</button>'; }).join('') +
+      '<button class="pd-chip' + (livre ? ' on' : '') + '" data-pdpz="__outro"' + (trava ? ' disabled' : '') + '>Outro</button></div>';
+    if (livre && !trava) {
       var lim = limitePrazo();
       h += '<div class="pd-row2"><input class="pd-in" id="pdPrazo" inputmode="numeric" style="flex:1;min-width:0;max-width:none" value="' + esc(ped.prazo || '') + '" placeholder="ex.: 15/30/45/60/75/90"><span>dias</span></div>' +
         '<p class="pd-mini">Dias de cada parcela, separados por barra. ' + (lim === 'gestor' ? (gestor() ? 'Gestor' : 'Supervisor') + ': sem limite.' : lim ? ((ped.vendedor && ped.vendedor !== D().me) ? 'Limite de ' + esc(ped.vendedor) : 'Seu limite') + ': até <b>' + lim + ' dias</b> na última parcela, sem liberação.' : 'Prazo negociado vai para liberação do gestor.') + '</p>';
       var dd = diasPrazo(ped.prazo);
       if (dd && lim !== 'gestor' && (!lim || dd[dd.length - 1] > lim)) h += '<div class="pd-warn">Este prazo vai para liberação do gestor antes de seguir.</div>';
     }
-    if (sv) h += '<p class="pd-mini">' + (P.loja.novo ? '1º pedido é à vista. Prazo só com liberação do gestor.' : 'Esta loja está só à vista.') + '</p>';
+    if (trava) h += '<p class="pd-mini">' + (P.loja.novo ? '1º pedido é à vista. Prazo só com liberação do gestor.' : 'Esta loja está só à vista.') + '</p>';
+    else if (sv && ped.prazo) h += '<div class="pd-warn">' + (P.loja.novo ? 'Pela política o 1º pedido é à vista' : 'Pela política esta loja está só à vista') + ': com prazo, o pedido vai para liberação do gestor antes de seguir.</div>';
+    else if (sv) h += '<p class="pd-mini">' + (P.loja.novo ? '1º pedido é à vista pela política.' : 'Esta loja está só à vista pela política.') + ' Se escolher prazo, o pedido vai para liberação do gestor.</p>';
   }
   h += '<div class="pd-lbl">Entrega</div><div class="pd-chips">' + ['FOB', 'Entrega Indião'].map(function (e) { return '<button class="pd-chip' + (ped.entrega === e ? ' on' : '') + '" data-pdent="' + e + '">' + (e === 'FOB' ? 'FOB (lojista contrata)' : 'Entrega Indião (perto)') + '</button>'; }).join('') + '</div>';
   if (ped.entrega === 'Entrega Indião') h += '<div class="pd-row2"><span>Valor da entrega (R$)</span><input class="pd-in" id="pdFrete" inputmode="decimal" value="' + (ped.valor_frete || '') + '" placeholder="0 = sem custo"></div>';

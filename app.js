@@ -3,8 +3,8 @@
 // as funções google.script.run (CRM.gs) viraram funções do banco (crm_boot, crm_update_lead etc.).
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.41';
-var VERSAO = '5.41';
+import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.42';
+var VERSAO = '5.42';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -1361,11 +1361,14 @@ function saveNew(force) {
 /* ---------- moldura ---------- */
 function nav() {
   // v4: menu de baixo com no máximo 4 itens e o "+", por papel; no computador, todas as abas do papel no topo
-  var f = filaHoje(), pb = hasProsp(), sdr = D.papel === 'sdr';
+  var f = filaHoje(), pb = hasProsp(), sdr = D.papel === 'sdr', rp = D.papel === 'representante';
   var hoje = ['hoje', 'Hoje', ICON.sun, f.fila.length];
   var baixo = sdr ? [hoje, ['prosp', 'Lojas', ICON.target, 0], ['placar', 'Placar', ICON.chart, 0]]
     : [hoje, podePedidos(D.papel) ? ['pedidos', 'Pedidos', ICON_PED, 0] : ['funil', 'Funil', ICON.cols, 0], ['clientes', 'Clientes', ICON.users, 0], ['mais', 'Mais', ICON.menu, 0]];
   var topo = [hoje];
+  // v5.42: representante externo só trabalha a carteira dele (Yuri, 09/12/2026): Pedidos (com tabela, loja nova, vendas e títulos) e Mais (catálogos, sair)
+  if (rp) { baixo = [['pedidos', 'Pedidos', ICON_PED, 0], ['mais', 'Mais', ICON.menu, 0]]; topo = [['pedidos', 'Pedidos', ICON_PED, 0]]; pb = false; }
+  else {
   if (!sdr) topo.push(['funil', 'Funil', ICON.cols, 0]);
   if (pb) topo.push(['prosp', sdr ? 'Lojas' : 'Prospecção', ICON.target, 0]);
   if (!sdr) topo.push(['clientes', 'Clientes', ICON.users, 0]);
@@ -1374,8 +1377,9 @@ function nav() {
   topo.push(['placar', 'Placar', ICON.chart, 0]);
   if (D.admin) topo.push(['painel', 'Painel', ICON_PAINEL, 0]);
   if (D.admin) topo.push(['config', 'Configurações', ICON_CFG, 0]);   // v5.36: acessos, metas, preços, integrações e exportações
+  }
   var ok = topo.map(function (t) { return t[0]; }).concat(['mais']);
-  if (ok.indexOf(S.tab) < 0) S.tab = 'hoje';
+  if (ok.indexOf(S.tab) < 0) S.tab = rp ? 'pedidos' : 'hoje';
   var naMais = ['visitas', 'painel', 'config', 'placar', 'prosp', 'funil'].indexOf(S.tab) >= 0 && !baixo.some(function (t) { return t[0] === S.tab; });
   // v5.4: no computador o menu é uma faixa lateral com ícone e nome (como o Mercos); no celular continua embaixo
   // v5.9: faixa lateral com as ações no topo (Novo pedido / Novo lead), as abas e, embaixo, quem está logado, Atualizar e Sair
@@ -1383,7 +1387,7 @@ function nav() {
   var PAPEL = { gestor: 'Gestor', vendas: 'Vendas', sdr: 'Pré-vendas', representante: 'Representante' };
   document.getElementById('tabsD').innerHTML =
     '<div class="sd-acts">' + (ped ? '<button class="sd-new" data-act="newPed">' + ICON_PLUS + 'Novo pedido</button>' : '') +
-      '<button class="sd-new' + (ped ? ' sec' : '') + '" data-act="new">' + ICON_PLUS + nomeLead + '</button></div>' +
+      (rp ? '' : '<button class="sd-new' + (ped ? ' sec' : '') + '" data-act="new">' + ICON_PLUS + nomeLead + '</button>') + '</div>' +
     '<div class="sd-lbl">Menu</div>' +
     topo.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" title="' + t[1] + '">' + t[2] + '<span class="tl">' + t[1] + '</span>' + (t[3] ? '<span class="n">' + t[3] + '</span>' : '') + '</button>'; }).join('') +
     '<div class="sd-foot"><div class="sd-me"><span class="av">' + esc(String(D.me || '?').charAt(0).toUpperCase()) + '</span><span class="nm"><b>' + esc(D.me) + '</b><small>' + esc(PAPEL[D.papel] || D.papel) + '</small></span></div>' +
@@ -1392,11 +1396,12 @@ function nav() {
   var bt = function (t) { var on = S.tab === t[0] || (t[0] === 'mais' && naMais); return '<button data-tab="' + t[0] + '" class="' + (on ? 'on' : '') + '">' + t[2] + t[1] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; };
   S._baixo = baixo.map(function (t) { return t[0]; });
   var bn = document.getElementById('bnav');
-  bn.style.gridTemplateColumns = baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';
+  bn.style.gridTemplateColumns = rp ? '1fr 64px 1fr' : baixo.length === 3 ? '1fr 1fr 64px 1fr' : '1fr 1fr 60px 1fr 1fr';
   bn.classList.remove('six');
-  var nd = document.getElementById('newd'); if (nd) nd.textContent = S.tab === 'prosp' || sdr ? '+ Nova loja' : '+ Novo lead';
+  var nd = document.getElementById('newd'); if (nd) { nd.textContent = S.tab === 'prosp' || sdr ? '+ Nova loja' : '+ Novo lead'; nd.style.display = rp ? 'none' : ''; }
   // v5.9: no celular o "+" do meio abre um pedido novo (quem tira pedido); Novo lead fica em Mais
-  bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + (ped ? '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' : '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>') + baixo.slice(2).map(bt).join('');
+  if (rp) bn.innerHTML = bt(baixo[0]) + '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' + bt(baixo[1]);
+  else bn.innerHTML = bt(baixo[0]) + bt(baixo[1]) + (ped ? '<button class="plus" data-act="newPed" aria-label="Novo pedido"><span>+</span></button>' : '<button class="plus" data-act="new" aria-label="' + (sdr ? 'Nova loja' : 'Novo lead') + '"><span>+</span></button>') + baixo.slice(2).map(bt).join('');
   document.getElementById('whoBox').innerHTML = veEquipe()
     ? '<select id="vend" aria-label="Vendedor"><option>Todos</option>' + D.sellers.map(function (s) { return '<option' + (S.vend === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>'
     : '<span class="chipme">' + esc(D.me) + '</span>';
@@ -1486,7 +1491,7 @@ document.addEventListener('click', function (e) {
     case 'close': closeSheet(); break;
     case 'pfiltros': openFiltros(); break;
     case 'pfLimpar': S.pf = { uf: '', cid: '', raio: 0, segs: [] }; S.pmore = 0; pfSalvar(); if (S.sheet && S.sheet.type === 'pf') renderFiltros(); render(); break;
-    case 'new': if (S.tab === 'prosp' || D.papel === 'sdr') openNewX(); else openNew(); break;
+    case 'new': if (D.papel === 'representante') break; if (S.tab === 'prosp' || D.papel === 'sdr') openNewX(); else openNew(); break;
     case 'newPed': closeSheet(); S.tab = 'pedidos'; S.pedNovo = true; render(); window.scrollTo(0, 0); break;
     case 'refreshD': refresh(false); break;
     case 'saveLead': saveLead(); break;
@@ -2839,6 +2844,11 @@ function viewPlacar() {
 /* ---------- Mais ---------- */
 function viewMais() {
   var it = [];
+  if (D.papel === 'representante') return '<h1>Mais</h1><div class="date">' + esc(D.me) + ' · representante</div><div class="mais">' +
+    '<button data-tab="pedidos">' + ICON_PED + '<span><b>Pedidos</b><small>Pedidos e orçamentos das lojas da sua carteira</small></span></button>' +
+    '<button data-act="catalogos">' + ICON_LIVRO + '<span><b>Catálogos</b><small>Os mesmos do portal, para mandar no WhatsApp</small></span></button>' +
+    '<button data-act="sairApp">' + ICON.users + '<span><b>Sair</b><small>Entrar com outro e-mail</small></span></button></div>' +
+    '<p class="hint" style="text-align:center;color:var(--muted);font-size:12px;margin-top:14px">CRM Indião · versão ' + VERSAO + '</p>';
   if (podePedidos(D.papel) && D.papel !== 'sdr') it.push(['data-act="new"', ICON_PLUS, 'Novo lead', 'Lojista que chegou por fora do site']);
   if (podePedidos(D.papel)) it.push(['data-tab="funil"', ICON.cols, 'Funil de leads', 'Leads do site e da prospecção por etapa']);
   if (hasProsp()) it.push(['data-tab="prosp"', ICON.target, 'Prospecção', 'Lojas em cadência e fila de lojas novas']);
@@ -2929,7 +2939,7 @@ document.addEventListener('click', function (e) {
     case 'reorg': openReorg(); break;
     case 'reorgGo': reorgGo(); break;
     case 'verFora': S.verFora = !S.verFora; render(); break;
-    case 'busca': closeSheet(); openBusca(); break;
+    case 'busca': closeSheet(); if (D.papel !== 'representante') openBusca(); break;
     case 'sairApp': sair(); break;
     case 'metasSave': salvarMetas(); break;
   }
