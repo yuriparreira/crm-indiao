@@ -4,7 +4,7 @@
 // Novidades da v3: login por e-mail, aba Visitas (roteiros e prestação de contas) e "Nova loja" para os SDRs.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { initPedidos, abrirPedidos, podePedidos, abrirCatalogos, irPedidos } from './pedidos.js?v=5.46';
-var VERSAO = '5.47';
+var VERSAO = '5.48';
 var ICON_PAINEL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>';
 var ICON_PED = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>';
 
@@ -316,6 +316,9 @@ function viewPainel() {
     out += '<section class="pc full" style="border-left:4px solid var(--late)"><div class="lbl" style="color:var(--late)">⚠️ Formulário do site sem leads</div>' +
       '<p style="margin:4px 0 0">' + (diasSite === null ? 'Nenhum lead do formulário /b2b registrado.' : 'Nenhum lead do formulário /b2b há <b>' + diasSite + ' dias</b> (último em ' + msIso(ultSite).split('-').reverse().join('/') + ').') +
       ' Confira se o formulário está funcionando e se há campanha B2B no ar.</p></section>';
+  // v5.48 (Yuri, 11/12): aviso quando a sincronização diária Tiny -> CRM falha (crm_sync_status, só gestor)
+  out += '<div id="syncAviso"></div>';
+  setTimeout(carregarSyncAviso, 0);
 
   // ---- precisa de atenção
   var att = [];
@@ -417,6 +420,24 @@ function viewPainel() {
   setTimeout(carregarConvVis, 0);
   setTimeout(carregarPdvShows, 0);
   return out;
+}
+
+/* ---------- v5.48 · aviso de falha da sincronização Tiny -> CRM ---------- */
+async function carregarSyncAviso() {
+  var el = document.getElementById('syncAviso'); if (!el) return;
+  try {
+    var s = q(await sb.rpc('crm_sync_status'));
+    if (!s) return;
+    var ok = s.ultimo_ok ? new Date(s.ultimo_ok) : null, u = s.ultima || {};
+    var falhou = u.inicio && (u.erro || !u.fim) && (!ok || new Date(u.inicio) > ok) && (u.fim || Date.now() - new Date(u.inicio) > 15 * 60000);
+    var atrasado = !ok || Date.now() - ok > 26 * 36e5;
+    if (!falhou && !atrasado) return;
+    var dh = function (d) { return d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; };
+    el.innerHTML = '<section class="pc full" style="border-left:4px solid var(--late)"><div class="lbl" style="color:var(--late)">⚠️ Sincronização com o Tiny com problema</div>' +
+      '<p style="margin:4px 0 0">' + (falhou ? '<span title="' + esc(u.erro || '') + '">A última leitura das notas do Tiny (' + dh(u.inicio) + ') falhou: o Tiny não respondeu como deveria.</span> ' : '') +
+      'Última leitura certa: <b>' + dh(ok) + '</b>. Notas novas e clientes novos podem não aparecer no CRM. ' +
+      'O sistema tenta de novo sozinho às 08:30 e às 11:30; se o aviso continuar, peça ao Comercial para rodar a sincronização.</p></section>';
+  } catch (e) { /* sem aviso se a consulta falhar */ }
 }
 
 /* ---------- shows (PDV) ---------- */
